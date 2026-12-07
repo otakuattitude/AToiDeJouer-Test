@@ -1,0 +1,25 @@
+// Onglet Admin : sous-onglets. Chaque sous-onglet est un fichier de ce dossier.
+import { S } from '../../core/state.js';
+import { isIncomplete } from '../../domain/games.js';
+import { renderAfficheAdmin, initAfficheAdmin } from './affiche.js';
+import { renderCalendar, initCalendar } from './calendar.js';
+import { renderFix } from './fix.js';
+import { renderReports, initReports } from './reports.js';
+import { renderStats } from './stats.js';
+import { renderSecurity, initSecurity } from './security.js';
+
+const SUBS = [
+  ['affiche', () => "Jeux à l'affiche", renderAfficheAdmin],
+  ['cal', () => 'Calendrier', renderCalendar],
+  ['fix', () => `Fiches à compléter <span class="cnt">${S.games.filter(isIncomplete).length}</span>`, renderFix],
+  ['rep', () => `Signalements <span class="cnt">${S.club.reports.length}</span>`, renderReports],
+  ['stats', () => 'Statistiques', renderStats],
+  ['sec', () => 'Sécurité', renderSecurity],
+];
+export function renderAdmin(el) {
+  if (!S.admin) return;                                  // garde-fou : l'onglet n'existe que pour les admins
+  const cur = SUBS.find(x => x[0] === S.sub.admin) || SUBS[0];
+  el.innerHTML = `<div class="ss-subnav">${SUBS.map(([k, label]) => `<button class="${k === cur[0] ? 'on' : ''}" data-act="sub" data-tab="admin" data-sub="${k}">${label()}</button>`).join('')}</div><div id="adminBody"></div>`;
+  cur[2](document.getElementById('adminBody'));
+}
+export function initAdmin() { initAfficheAdmin(); initCalendar(); initReports(); initSecurity(); }
