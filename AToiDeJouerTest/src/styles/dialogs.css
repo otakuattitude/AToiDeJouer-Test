@@ -1,0 +1,23 @@
+/* ===== Fenêtres ===== */
+dialog{background:var(--card);color:var(--text);border:1px solid var(--border);border-top:5px solid var(--yellow);border-radius:1rem;padding:1.4rem;width:min(420px,92vw);box-shadow:var(--shadow-up)}
+dialog::backdrop{background:var(--backdrop)}dialog form{display:flex;flex-direction:column;gap:.8rem}dialog h2{font-size:1.15rem;font-weight:800}dialog p{margin:0}
+dialog select,dialog input{width:100%;padding:.7rem}.actions{display:flex;justify-content:flex-end;gap:.5rem}
+#descTitle,.sheet h2{font-family:'Titan One','Montserrat',sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.02em}
+.desc{white-space:pre-wrap;color:var(--muted);margin:0}
+.guestbtn{width:100%}
+.toast{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--yellow);color:var(--on-yellow);font-weight:800;padding:.65rem 1.1rem;border-radius:.75rem;z-index:99;box-shadow:var(--shadow-up)}
+/* Bulle de description au survol */
+.tip{position:fixed;z-index:80;max-width:330px;background:var(--card);color:var(--text);border:1px solid var(--border);border-left:5px solid var(--yellow);border-radius:.8rem;padding:.7rem .9rem;box-shadow:var(--shadow-up);pointer-events:none;font-size:.85rem;white-space:pre-wrap}
+.tip b{display:block;color:var(--text);margin-bottom:.25rem}
+/* Bloc d'informations (durée, joueurs, résumé) : conteneur beige comme sur les fiches de l'affiche */
+.infobox{background:var(--sec);border:1px solid var(--border);border-radius:.8rem;padding:.8rem;margin-top:.7rem}
+.infoline{display:flex;flex-wrap:wrap;gap:1rem;font-weight:700;font-size:.85rem}.infoline i{color:var(--blue-ic);margin-right:.35rem}
+.infobox .desc{margin-top:.6rem;font-size:.88rem;font-weight:400;color:var(--muted)}
+.sheet{padding:0;width:min(520px,94vw);max-height:90vh;overflow:auto}
+.sheetin{padding:1rem}.sheet .cover{height:12rem;border-radius:.8rem;border:1px solid var(--border);margin-bottom:.8rem}
+.foot{text-align:center;background:var(--yellow);color:#181818;font-size:.8rem;font-weight:700;padding:.8rem 1rem;margin-top:1.5rem}.foot a{color:#181818;font-weight:800}
+.lbl{display:inline}
+.more:empty{display:none}
+.more .gfoot{border-top:1px solid var(--border);margin-top:.7rem;padding:.7rem 0 0}
+button{touch-action:manipulation}
+

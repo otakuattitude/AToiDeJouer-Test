@@ -1,0 +1,30 @@
+/* Charte graphique « À Toi de Jouer ! » — Flat design : aplats de couleurs, AUCUN dégradé.
+   Chaque thème définit TOUTES les variables : aucun style ne peut fuir d'un thème à l'autre. */
+:root,[data-theme="light"]{
+ --bg:#EFECE6;--card:#FFFFFF;--input:#FFFFFF;--sec:#EFECE6;--header:#7D9FD3;--border:#DFDBD2;
+ --text:#181818;--muted:#4A4A4A;
+ --blue:#7D9FD3;--blue-h:#5E83BC;--on-blue:#FFFFFF;--blue-ic:#5E83BC;
+ --yellow:#FBAE29;--yellow-h:#E59B1A;--on-yellow:#181818;
+ --fav:#F24E29;--ok:#80A83F;--on-ok:#181818;--danger:#F24E29;
+ --star:#FBAE29;--star-off:#DFDBD2;--focus:#181818;
+ --cover:#FFFFFF;--icon:#D5D0C4;--avbg:#7D9FD3;--avtx:#FFFFFF;--subbrand:#181818;
+ --shadow:0 4px 12px rgba(24,24,24,.06);--shadow-up:0 8px 24px rgba(24,24,24,.14);--backdrop:rgba(24,24,24,.55);color-scheme:light}
+[data-theme="dark"]{
+ --bg:#161F30;--card:#212E45;--input:#161F30;--sec:#2B3B57;--header:#1B263B;--border:#344666;
+ --text:#F5F3EF;--muted:#B8C7E0;
+ --blue:#8FAEE0;--blue-h:#7D9FD3;--on-blue:#161F30;--blue-ic:#8FAEE0;
+ --yellow:#FBAE29;--yellow-h:#FFC04D;--on-yellow:#181818;
+ --fav:#F24E29;--ok:#94BD4E;--on-ok:#181818;--danger:#FF7A5C;
+ --star:#FBAE29;--star-off:#344666;--focus:#FBAE29;
+ --cover:#2B3B57;--icon:#4A6089;--avbg:#FBAE29;--avtx:#181818;--subbrand:#B8C7E0;
+ --shadow:0 4px 16px rgba(0,0,0,.35);--shadow-up:0 10px 28px rgba(0,0,0,.45);--backdrop:rgba(0,0,0,.7);color-scheme:dark}
+/* Daltonien : même ambiance bleu nuit, accents Okabe-Ito (bleu / jaune / vermillon), jamais rouge-vert */
+[data-theme="cvd"]{
+ --bg:#161F30;--card:#212E45;--input:#161F30;--sec:#2B3B57;--header:#1B263B;--border:#5F7396;
+ --text:#FFFFFF;--muted:#D3DDF0;
+ --blue:#56B4E9;--blue-h:#7CC6F0;--on-blue:#0B1220;--blue-ic:#56B4E9;
+ --yellow:#E69F00;--yellow-h:#FFC247;--on-yellow:#000000;
+ --fav:#D55E00;--ok:#56B4E9;--on-ok:#000000;--danger:#F0E442;
+ --star:#E69F00;--star-off:#5F7396;--focus:#F0E442;
+ --cover:#2B3B57;--icon:#5F7396;--avbg:#E69F00;--avtx:#000000;--subbrand:#D3DDF0;
+ --shadow:0 4px 16px rgba(0,0,0,.45);--shadow-up:0 10px 28px rgba(0,0,0,.5);--backdrop:rgba(0,0,0,.72);color-scheme:dark}

@@ -1,0 +1,9 @@
+{
+  "name": "atoidejouer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx http-server . -p 8080 -c-1",
+    "test": "node tests/reco.test.mjs && node tests/e2e.mjs"
+  }
+}
