@@ -4,6 +4,7 @@
 function doGet(e) {
   var k = norm((e.parameter && e.parameter.sheet) || "jeux");
   if (k === "affiche") return out(afficheRead());
+  if (k === "club") return out(clubRead());
   var sh = SHEETS[k] ? book().getSheetByName(SHEETS[k]) : null;
   if (!sh) return out([]);
   var rows = sh.getDataRange().getValues();
@@ -24,7 +25,17 @@ var ACTIONS = {
   updatePassword: actionUpdatePassword_,
   rate: actionRate_,
   wish: actionWish_,
-  setAffiche: actionSetAffiche_
+  setAffiche: actionSetAffiche_,
+  clubAttend: actionClubAttend_,
+  clubCreateTable: actionClubCreateTable_,
+  clubJoinTable: actionClubJoinTable_,
+  clubLeaveTable: actionClubLeaveTable_,
+  clubToggleWait: actionClubToggleWait_,
+  clubToggleExplainer: actionClubToggleExplainer_,
+  clubAddReport: actionClubAddReport_,
+  clubCreateSession: actionClubCreateSession_,
+  clubDeleteSession: actionClubDeleteSession_,
+  clubResolveReport: actionClubResolveReport_
 };
 
 function doPost(e) {

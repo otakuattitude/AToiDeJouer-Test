@@ -4,14 +4,15 @@ import { $, $$, esc, pref } from './core/dom.js';
 import { setRenderer, initActions, refreshModal, registerActions } from './core/ui.js';
 import { catalogue, club } from './api/index.js';
 import { initTooltip } from './components/tooltip.js';
-import { initAuth, renderProfiles, askWho } from './controllers/auth.js';
+import { initAuth, renderProfiles, askWho, adminPassword } from './controllers/auth.js';
 import { initGames } from './controllers/games.js';
-import { initClub } from './controllers/club.js';
+import { initClub, loadClub } from './controllers/club.js';
 import { renderCatalogue, initCatalogue } from './views/catalogue.js';
 import { renderAffiche } from './views/affiche.js';
 import { renderForYou, initForYou } from './views/forYou.js';
 import { renderSessions } from './views/sessions.js';
 import { renderProfile } from './views/profile.js';
+import { IS_PROD } from './env.js';
 import { initTableForm } from './views/tableForm.js';
 import { renderAdmin, initAdmin } from './views/admin/index.js';
 
@@ -50,8 +51,8 @@ async function load() {
   $('#view').innerHTML = '<p class="muted" style="text-align:center;padding:2rem">Chargement…</p>';
   try {
     Object.assign(S, await catalogue.loadCatalogue());
-    S.club = await club.load(S.games);
   } catch (err) { S.loadError = errorCard(err); }
+  if (!S.loadError) await loadClub();
   renderProfiles();
   if (!S.chosen && !S.loadError) askWho();
   render();
@@ -60,8 +61,10 @@ async function load() {
 function setTheme(t) { document.documentElement.setAttribute('data-theme', t); $('#themeSelect').value = t; pref.set('ludo_theme', t); }
 
 function init() {
+  if (!IS_PROD) document.body.insertAdjacentHTML('afterbegin', '<div class="envtag" role="note">ENVIRONNEMENT DE TEST : les données ne sont pas celles du vrai site</div>');
   setTheme(pref.get('ludo_theme', 'light'));
   $('#themeSelect').onchange = e => setTheme(e.target.value);
+  if (club.setAuth) club.setAuth(() => ({ username: S.user, password: adminPassword() }));
   setRenderer(render);
   registerActions({
     tab: el => { S.tab = el.dataset.tab; S.sid = null; render(); window.scrollTo(0, 0); },

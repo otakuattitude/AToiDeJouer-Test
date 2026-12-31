@@ -1,6 +1,7 @@
 /* Écrans « vie du club » : sessions, tables, profil, fenêtres, sous-onglets admin. Préfixe ss- = écran club. */
 #view{display:flex;flex-direction:column;gap:16px}
 .ss-demo{background:var(--yellow);color:var(--on-yellow);font-weight:700;font-size:.8rem;text-align:center;padding:.4rem 1rem;border-radius:.75rem;margin:0}
+.ss-demo.err{background:var(--fav);color:#181818}
 .ss-line{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.ss-line.wrap{gap:.9rem}
 .ss-col{display:flex;flex-direction:column;gap:.55rem;min-width:0}
 .ss-stack{display:flex;flex-direction:column;gap:.7rem}
@@ -71,3 +72,6 @@
   .ss-grid2,.ss-grid2.even,.ss-grid2.admin,.ss-fiche{grid-template-columns:1fr}.ss-side,.ss-act{width:100%}.ss-row{flex-wrap:wrap}.ss-row2.three{grid-template-columns:1fr 1fr}
   .ss-hero h2{font-size:1.4rem}
 }
+
+/* bandeau affiché uniquement hors production */
+.envtag{background:var(--fav);color:#181818;text-align:center;font-weight:800;font-size:.72rem;letter-spacing:.04em;padding:.25rem 1rem}

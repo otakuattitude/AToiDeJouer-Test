@@ -3,7 +3,10 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
 function clean(s, max) { return String(s == null ? "" : s).replace(/^[=+\-@\s]+/, "").trim().substring(0, max || 100); } // anti-formules
 function isTrue(v) { return v === true || ["true", "vrai", "1", "oui", "yes"].indexOf(norm(v)) > -1; }
-function book() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
+function book() {
+  if (SPREADSHEET_ID.indexOf("REMPLACER") === 0) throw new Error("Config.gs : renseigne SPREADSHEET_ID (identifiant du Google Sheet de cet environnement).");
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
 
 // Lit l'onglet « jeux » : la ligne d'en-tête est celle qui contient « 🎲 JEU ».
 function readTable(rows) {

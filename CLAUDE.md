@@ -22,6 +22,8 @@ Site de la ludothèque + vie du club (sessions, tables, inscriptions). Front sta
 - Le site reste un référentiel léger : sécurité proportionnée, mais l'admin doit être protégé.
 
 ## État et suite (docs/ROADMAP.md)
-Étape 1 faite : squelette modulaire, catalogue réel, écrans club en démo.
-Étape 2 : `api/sheetsClub.js` + onglets Sessions/Tables/Inscriptions dans le Sheet et Apps Script, puis `CLUB_BACKEND='sheet'` dans `src/config.js`.
-À faire aussi : verrouillage après 5 échecs de connexion (Auth.gs), logo de l'asso, logo « Powered by BoardGameGeek ».
+Étapes 1 et 2 faites : squelette modulaire, catalogue réel, et vie du club (sessions, inscriptions, tables, expliqueurs, signalements) enregistrée dans le Google Sheet (`api/sheetsClub.js` ↔ `apps-script/Club.gs`). `CLUB_BACKEND='demo'` redonne les données d'exemple.
+Les soirées passées restent dans le Sheet (statistiques) mais ne sont plus servies au site. Les signalements traités restent aussi (statut « traité »).
+Deux environnements : prod et test, chacun avec son dépôt, son Sheet et son script. Le code du site est identique : `src/env.js` choisit le script selon l'adresse du site (tout ce qui n'est pas la prod utilise le test). Seul `SPREADSHEET_ID` (apps-script/Config.gs, dans l'éditeur Google) diffère. Ne jamais mélanger. Pas de copier-coller de fichiers : tout passe par git.
+Tests : `npm test` (domaine, vrai code Apps Script sur faux Sheet, navigateur de bout en bout). `npm run build:gs` assemble le script en un fichier à coller dans Google.
+À faire : verrouillage après 5 échecs de connexion (Auth.gs), étape 3 (admin catalogue et membres), étape 4 (parties, badges, stats), logo de l'asso et « Powered by BoardGameGeek ».
