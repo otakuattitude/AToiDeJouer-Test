@@ -1,0 +1,118 @@
+// Teste la base Supabase (supabase/*.sql) sur un vrai PostgreSQL, avec le rôle « anon » comme le site. Lancer : node tests/sql.test.mjs
+import assert from 'node:assert/strict';
+import { startPg } from './pgHarness.mjs';
+const pg = startPg();
+if (!pg) { console.log('PostgreSQL absent : test ignoré'); process.exit(0); }
+const T = (n, f) => { try { f(); console.log('OK   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + e.message); process.exitCode = 1; } };
+const r = (fn, a) => pg.rpc(fn, a);
+const jour = n => pg.admin(`select (current_date + ${n})::text`);
+
+try {
+  pg.admin(`insert into membres (nom) values ('David'), ('Léa'), ('Tom'), ('Zoé'), ('Max');
+    insert into jeux (cle, titre, joueurs) values ('catane','Catane','3–4'), ('dixit','Dixit','3–6');
+    select prive.definir_mdp_admin('David', 'secret1');`);
+
+  T('le site n\'a aucun accès direct aux tables ni aux fonctions internes', () => {
+    for (const sql of ['select * from membres', 'select * from membres_secrets', 'select * from sessions', 'insert into membres (nom) values (\'X\')', 'select prive.verif_admin(\'David\',\'secret1\')', 'select prive.definir_mdp_admin(\'Tom\',\'abcdef\')'])
+      assert.equal(pg.as('anon', sql).ok, false, sql);
+  });
+  T('catalogue_lire : jamais de mot de passe, forme identique à l\'ancien script', () => {
+    const c = pg.rpc('catalogue_lire', {});
+    assert.deepEqual(c.users.map(u => u.prenom).sort(), ['David', 'Léa', 'Max', 'Tom', 'Zoé']); assert.equal(c.users.find(u => u.prenom === 'David').admin, true);
+    assert.equal(c.jeux.length, 2); assert.equal(c.jeux[0].JEU, 'Catane'); assert.ok(!JSON.stringify(c).includes('mdp'));
+    assert.equal(c.affiche.actif, false);
+  });
+  T('membres : création, doublons sans accents, jamais admin', () => {
+    assert.equal(r('creer_membre', { p_nom: 'Élodie' }).result, 'success'); assert.equal(r('creer_membre', { p_nom: 'elodie' }).result, 'exists');
+    assert.equal(r('creer_membre', { p_nom: '=cmd|x' }).result, 'success'); assert.equal(pg.admin("select admin from membres where nom = 'cmd|x'"), 'f');
+  });
+  T('admin : connexion, mauvais mot de passe, non-admin', () => {
+    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'secret1' }).result, 'success');
+    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'faux' }).result, 'denied');
+    assert.equal(r('connexion_admin', { p_nom: 'Tom', p_mdp: 'secret1' }).result, 'denied');
+  });
+  T('notes et souhaits', () => {
+    assert.equal(r('noter', { p_membre: 'lea', p_jeu: 'catane', p_score: 5 }).result, 'success'); assert.equal(r('noter', { p_membre: 'Léa', p_jeu: 'catane', p_score: 3 }).result, 'success');
+    assert.equal(r('noter', { p_membre: 'Inconnu', p_jeu: 'catane', p_score: 3 }).result, 'unknown_user'); assert.equal(r('noter', { p_membre: 'Léa', p_jeu: 'catane', p_score: 9 }).result, 'error');
+    assert.deepEqual(pg.rpc('catalogue_lire', {}).notes, [{ username: 'Léa', gameTitle: 'Catane', score: 3 }]);
+    r('noter', { p_membre: 'Léa', p_jeu: 'catane', p_score: 0 }); assert.deepEqual(pg.rpc('catalogue_lire', {}).notes, []);
+    r('souhaiter', { p_membre: 'Tom', p_jeu: 'dixit', p_actif: true }); assert.equal(pg.rpc('catalogue_lire', {}).souhaits.length, 1);
+    r('souhaiter', { p_membre: 'Tom', p_jeu: 'dixit', p_actif: false }); assert.equal(pg.rpc('catalogue_lire', {}).souhaits.length, 0);
+  });
+  T('bandeau : réservé aux admins, 4 jeux maximum', () => {
+    const base = { p_nom: 'David', p_mdp: 'secret1', p_actif: true, p_titre: 'Jeux du jour', p_soustitre: 'Vendredi', p_jeux: [{ title: 'Catane', msg: 'Top' }, { title: 'A' }, { title: 'B' }, { title: 'C' }, { title: 'D' }] };
+    assert.equal(r('publier_affiche', { ...base, p_mdp: 'non' }).result, 'denied');
+    assert.equal(r('publier_affiche', { ...base, p_jeux: [] }).result, 'empty');
+    assert.equal(r('publier_affiche', base).result, 'success');
+    const a = pg.rpc('catalogue_lire', {}).affiche; assert.equal(a.actif, true); assert.equal(a.jeux.length, 4); assert.equal(a.jeux[0].msg, 'Top');
+  });
+
+  let s1, old;
+  const adm = { p_nom: 'David', p_mdp: 'secret1' };
+  const mk = (j, cap, titre) => r('club_creer_session', { ...adm, p_jour: j, p_titre: titre, p_type: 'Soirée classique', p_lieu: 'MJC', p_debut: '19h', p_fin: '22h', p_capacite: cap, p_note: '' });
+  T('sessions : création réservée aux admins, date contrôlée, soirées passées masquées mais conservées', () => {
+    assert.equal(r('club_creer_session', { ...adm, p_mdp: 'non', p_jour: jour(7), p_titre: 'X' }).result, 'denied');
+    assert.equal(mk('demain', 3, 'X').result, 'error'); assert.equal(mk('2026-13-45', 3, 'X').result, 'error');
+    s1 = mk(jour(7), 2, 'Vendredi').id; old = mk(jour(-10), 10, 'Ancienne').id;
+    const c = r('club_lire', {}); assert.equal(c.sessions.length, 1); assert.deepEqual([c.sessions[0].title, c.sessions[0].h1, c.sessions[0].cap], ['Vendredi', '19h', 2]);
+    assert.equal(pg.admin("select count(*) from sessions where titre = 'Ancienne'"), '1');
+  });
+  T('modifier une session', () => {
+    assert.equal(r('club_modifier_session', { ...adm, p_id: s1, p_jour: jour(8), p_titre: 'Vendredi 2', p_type: 'JDR', p_lieu: 'MJC', p_debut: '20h', p_fin: '23h', p_capacite: 3, p_note: 'n' }).result, 'success');
+    const s = r('club_lire', {}).sessions[0]; assert.deepEqual([s.title, s.h1, s.cap], ['Vendredi 2', '20h', 3]);
+    r('club_modifier_session', { ...adm, p_id: s1, p_jour: jour(7), p_titre: 'Vendredi', p_type: 'Soirée classique', p_lieu: 'MJC', p_debut: '19h', p_fin: '22h', p_capacite: 2, p_note: '' });
+  });
+  const att = (u, st) => r('club_inscription', { p_membre: u, p_session: s1, p_statut: st }).result;
+  T('inscription : capacité, inconnus, idempotence, accents', () => {
+    assert.equal(att('Inconnu', 'in'), 'unknown_user'); assert.equal(att('lea', 'in'), 'success'); assert.equal(att('Léa', 'in'), 'success'); assert.equal(att('Tom', 'in'), 'success');
+    assert.equal(att('Zoé', 'in'), 'full'); assert.deepEqual(r('club_lire', {}).sessions[0].attendees, ['Léa', 'Tom']);
+    assert.equal(att('Zoé', 'maybe'), 'success'); assert.deepEqual(r('club_lire', {}).sessions[0].maybe, ['Zoé']); assert.equal(att('Zoé', 'peut-etre'), 'error');
+  });
+  let tid;
+  T('table : créateur inscrit, places, attente, promotion automatique', () => {
+    const c = r('club_creer_table', { p_membre: 'Léa', p_session: s1, p_jeu_cle: 'catane', p_jeu_titre: 'Catane', p_heure: '19h15', p_places: 2, p_mode: 'explain', p_boite: true, p_note: 'Débutants' });
+    tid = c.id; let t = r('club_lire', {}).tables[0]; assert.deepEqual([t.players, t.total, t.box, t.heure, t.sid], [['Léa'], 2, true, '19h15', s1]);
+    assert.equal(r('club_rejoindre_table', { p_membre: 'Tom', p_table: tid }).result, 'success'); assert.equal(r('club_rejoindre_table', { p_membre: 'Zoé', p_table: tid }).result, 'full');
+    assert.equal(r('club_attente_table', { p_membre: 'Zoé', p_table: tid }).result, 'success'); assert.deepEqual(r('club_lire', {}).tables[0].wait, ['Zoé']);
+    assert.equal(r('club_attente_table', { p_membre: 'Tom', p_table: tid }).result, 'error');
+    r('club_quitter_table', { p_membre: 'Léa', p_table: tid }); t = r('club_lire', {}).tables[0]; assert.deepEqual([t.players, t.wait], [['Tom', 'Zoé'], []]);
+  });
+  T('se désinscrire de la soirée libère les tables', () => {
+    assert.equal(att('Tom', 'out'), 'success'); const c = r('club_lire', {});
+    assert.ok(!c.tables[0].players.includes('Tom')); assert.ok(!c.sessions[0].attendees.includes('Tom'));
+  });
+  T('expliqueurs : activer puis retirer', () => {
+    r('club_expliqueur', { p_membre: 'Léa', p_jeu: 'Catane' }); assert.deepEqual(r('club_lire', {}).explainers, { catane: ['Léa'] });
+    r('club_expliqueur', { p_membre: 'Léa', p_jeu: 'catane' }); assert.deepEqual(r('club_lire', {}).explainers, {});
+  });
+  T('signalements : nettoyés, traités par les admins seulement, conservés', () => {
+    r('club_signaler', { p_membre: 'Tom', p_jeu_cle: 'dixit', p_jeu_titre: 'Dixit', p_texte: '=HYPERLINK("x") carte manquante' });
+    const rep = r('club_lire', {}).reports[0]; assert.ok(!rep.txt.startsWith('=')); assert.equal(rep.who, 'Tom');
+    assert.equal(r('club_traiter_signalement', { p_nom: 'Tom', p_mdp: 'x', p_id: rep.id }).result, 'denied');
+    assert.equal(r('club_traiter_signalement', { ...adm, p_id: rep.id }).result, 'success');
+    assert.equal(r('club_lire', {}).reports.length, 0); assert.equal(pg.admin('select count(*) from signalements'), '1');
+  });
+  T('supprimer une session : tables et inscriptions nettoyées', () => {
+    assert.equal(r('club_supprimer_session', { p_nom: 'Tom', p_mdp: 'x', p_id: s1 }).result, 'denied');
+    assert.equal(r('club_supprimer_session', { ...adm, p_id: s1 }).result, 'success');
+    assert.equal(r('club_lire', {}).sessions.length, 0);
+    for (const t of ['tables_jeu', 'joueurs_table']) assert.equal(pg.admin(`select count(*) from ${t}`), '0', t);
+    assert.equal(pg.admin(`select count(*) from inscriptions where session_id = ${s1}`), '0');
+  });
+  T('mot de passe : changement, trop court, verrouillage après 5 échecs', () => {
+    assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'faux', p_nouveau: 'nouveau1' }).result, 'denied');
+    assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'abc' }).result, 'tooshort');
+    assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'nouveau1' }).result, 'success');
+    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'secret1' }).result, 'denied');          // 1er échec
+    for (let i = 0; i < 4; i++) r('connexion_admin', { p_nom: 'David', p_mdp: 'faux' });                 // 5e échec : verrou
+    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'locked');          // même le bon mot de passe est refusé
+    pg.admin("update membres_secrets set verrou_jusqua = now() - interval '1 minute'");
+    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
+  });
+  T('les scripts SQL peuvent être relancés sur une base déjà remplie sans rien perdre', () => {
+    const avant = pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)');
+    pg.file('supabase/01_schema.sql'); pg.file('supabase/02_fonctions.sql'); pg.admin('grant execute on function public.test_rpc(text, jsonb) to anon');
+    assert.equal(pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)'), avant);
+    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
+  });
+} finally { pg.stop(); }

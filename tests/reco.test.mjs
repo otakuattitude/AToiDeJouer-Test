@@ -1,7 +1,7 @@
 // Tests du moteur de recommandation et des calculs de domaine. Lancer : node tests/reco.test.mjs
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 import { recommend } from '../src/domain/reco.js';
-import { parseGame, isIncomplete } from '../src/domain/games.js';
+import { parseGame, isIncomplete, playersRange, fitsPlayers } from '../src/domain/games.js';
 import { placesLeft, whatsappMessage } from '../src/domain/sessions.js';
 import { keyOf } from '../src/core/dom.js';
 
@@ -25,4 +25,11 @@ t('parseGame : ligne sans titre ignorée, fiche incomplète détectée', () => {
   assert.equal(parseGame({ JEU: '' }), null); assert.ok(isIncomplete(parseGame({ JEU: 'X' })));
 });
 t('placesLeft', () => assert.equal(placesLeft({ total: 4, players: ['a'] }), 3));
+t('playersRange : tranches, « + », inconnu, nombre seul', () => {
+  assert.deepEqual(playersRange({ players: '2–4' }), { min: 2, max: 4 });
+  assert.deepEqual(playersRange({ players: '4–8+' }), { min: 4, max: Infinity });
+  assert.deepEqual(playersRange({ players: '2.0' }), { min: 2, max: 2 });
+  assert.equal(playersRange({ players: '?' }), null);
+  assert.ok(fitsPlayers({ players: '3–5' }, 4) && !fitsPlayers({ players: '3–5' }, 6) && !fitsPlayers({ players: '?' }, 2));
+});
 console.log('Tous les tests passent.');

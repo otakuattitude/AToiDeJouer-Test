@@ -4,6 +4,9 @@ import { $, $$, esc, keyOf } from '../core/dom.js';
 import { pref } from '../core/dom.js';
 import { registerActions } from '../core/ui.js';
 import { gamesHtml } from '../components/games.js';
+import { fitsPlayers } from '../domain/games.js';
+
+const NO_FILTERS = { q: '', amb: '', duree: '', niveau: '', mode: '', format: '', joueurs: '', expl: '' };
 
 const SKELETON = `
 <div class="card" id="filtersCard">
@@ -15,6 +18,7 @@ const SKELETON = `
   <div class="selects" id="filterSelects">
     <select id="fAmbiance" aria-label="Ambiance"></select><select id="fDuree" aria-label="Durée"></select><select id="fNiveau" aria-label="Niveau"></select>
     <select id="fMode" aria-label="Mode"></select><select id="fFormat" aria-label="Format"></select>
+    <select id="fJoueurs" aria-label="Nombre de joueurs"></select><select id="fExpl" aria-label="Expliqueur"></select>
   </div>
 </div>
 <div class="card viewbar">
@@ -26,7 +30,7 @@ const SKELETON = `
 </div>
 <div id="catalogue"></div>`;
 
-const FIELDS = { search: 'q', fAmbiance: 'amb', fDuree: 'duree', fNiveau: 'niveau', fMode: 'mode', fFormat: 'format' };
+const FIELDS = { search: 'q', fAmbiance: 'amb', fDuree: 'duree', fNiveau: 'niveau', fMode: 'mode', fFormat: 'format', fJoueurs: 'joueurs', fExpl: 'expl' };
 
 function fill(sel, label, values, current) {
   const v = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
@@ -38,11 +42,13 @@ function mount(el) {
   fill('#fAmbiance', 'Ambiance (Toutes)', G.flatMap(g => g.amb), f.amb); fill('#fDuree', 'Durée (Toutes)', G.map(g => g.duree), f.duree);
   fill('#fNiveau', 'Niveau (Tous)', G.map(g => g.niveau), f.niveau); fill('#fMode', 'Mode (Tous)', G.flatMap(g => g.modes), f.mode);
   fill('#fFormat', 'Format (Tous)', G.flatMap(g => g.formats), f.format);
+  $('#fJoueurs').innerHTML = '<option value="">Joueurs (Tous)</option>' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${String(n) === f.joueurs ? ' selected' : ''}>${n} joueur${n > 1 ? 's' : ''}${n === 8 ? ' et +' : ''}</option>`).join('');
+  $('#fExpl').innerHTML = `<option value="">Expliqueur (Indifférent)</option><option value="oui"${f.expl === 'oui' ? ' selected' : ''}>Avec un expliqueur au club</option>`;
   $('#search').value = f.q;
 }
 export function filteredGames() {
-  const { q, amb, duree, niveau, mode, format } = S.filters, k = keyOf(q);
-  return S.games.filter(g => (!k || g.key.includes(k)) && (!amb || g.amb.includes(amb)) && (!duree || g.duree === duree) && (!niveau || g.niveau === niveau) && (!mode || g.modes.includes(mode)) && (!format || g.formats.includes(format)));
+  const { q, amb, duree, niveau, mode, format, joueurs, expl } = S.filters, k = keyOf(q), ex = S.club.explainers || {};
+  return S.games.filter(g => (!k || g.key.includes(k)) && (!amb || g.amb.includes(amb)) && (!duree || g.duree === duree) && (!niveau || g.niveau === niveau) && (!mode || g.modes.includes(mode)) && (!format || g.formats.includes(format)) && (!joueurs || fitsPlayers(g, +joueurs)) && (!expl || (ex[g.key] || []).length > 0));
 }
 export function renderCatalogue(el) {
   if (!$('#filtersCard', el)) mount(el);
@@ -57,7 +63,7 @@ export function initCatalogue(redraw) {
   document.addEventListener('input', e => { const k = FIELDS[e.target.id]; if (k) { S.filters[k] = e.target.value; redraw(); } });
   registerActions({
     view: el => { S.view = el.dataset.view; pref.set('ludo_view', S.view); redraw(); },
-    'filters-reset': () => { S.filters = { q: '', amb: '', duree: '', niveau: '', mode: '', format: '' }; $('#search').value = ''; $$('#filterSelects select').forEach(s => { s.value = ''; }); redraw(); },
+    'filters-reset': () => { S.filters = { ...NO_FILTERS }; $('#search').value = ''; $$('#filterSelects select').forEach(s => { s.value = ''; }); redraw(); },
     'filters-toggle': el => { const o = $('#filtersCard').classList.toggle('filters-open'); el.setAttribute('aria-expanded', o); },
   });
 }

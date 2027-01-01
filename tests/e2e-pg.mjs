@@ -1,0 +1,78 @@
+// Test de bout en bout version Supabase : serveur statique + navigateur + le VRAI schéma SQL (supabase/*.sql) sur un PostgreSQL temporaire.
+// Lancer : node tests/e2e-pg.mjs
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { startPg } from './pgHarness.mjs';
+const require = createRequire(import.meta.url);
+let chromium; try { ({ chromium } = require('playwright')); } catch { console.log('playwright absent : test ignoré'); process.exit(0); }
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain' }); r.end(d); } }); }).listen(0);
+const port = srv.address().port;
+const games = JSON.parse(fs.readFileSync(path.join(root, 'tests/games.json'), 'utf8')).map(g => ({ JEU: g.title, AMBIANCE: g.amb.join(' / '), DUREE: g.duree, JOUEURS: g.players, NIVEAU: g.niveau, MODE: g.modes.join(' / '), FORMAT: g.formats.join(' / ') }));
+const pgdb = startPg(); if (!pgdb) { console.log('PostgreSQL absent : test ignoré'); process.exit(0); }
+const q1 = t => "$q$" + String(t) + "$q$";
+pgdb.admin(`insert into membres (nom) values ('David'), ('Lea'), ('Tom'); select prive.definir_mdp_admin('David', 'okok12');`);
+pgdb.admin(games.map(g => `insert into jeux (cle, titre, ambiance, duree, joueurs, niveau, mode, format) values (prive.norm_txt(${q1(g.JEU)}), ${q1(g.JEU)}, ${q1(g.AMBIANCE)}, ${q1(g.DUREE)}, ${q1(g.JOUEURS)}, ${q1(g.NIVEAU)}, ${q1(g.MODE)}, ${q1(g.FORMAT)})`).join(';\n'));
+const count = sql => +pgdb.admin(sql);
+const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+let fail = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fail++; };
+
+const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1200, height: 900 } });
+const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/net::|fonts|cdnjs|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+await pg.route(/fonts\.|cdnjs/, r => r.abort());
+await pg.route('**/rest/v1/rpc/*', async r => {
+  const q = r.request(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
+  if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+  try { r.fulfill({ contentType: 'application/json', body: JSON.stringify(pgdb.rpc(new URL(q.url()).pathname.split('/').pop(), JSON.parse(q.postData() || '{}'))), headers: h }); }
+  catch (e) { r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: String(e.message) }), headers: h }); }
+});
+const who = async name => { await pg.selectOption('#profileSelect', name); };
+const admin = async () => { await who('David'); await pg.fill('#pwInput', 'okok12'); await pg.click('#pwForm .primary'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
+const reload = async () => { await pg.reload(); await pg.waitForSelector('#pickDialog[open]'); };
+
+await pg.goto(`http://localhost:${port}/`);
+await pg.waitForSelector('#pickDialog[open]'); await pg.click('#pickGuest');
+await pg.waitForSelector('#catalogue > *');
+ok((await pg.textContent('#navCount')) === String(games.length), `catalogue : ${games.length} jeux affichés`);
+ok(await pg.isHidden('[data-tab=admin]') && await pg.isHidden('[data-tab=profile]'), 'invité : pas d\'onglet Admin ni Profil');
+await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.empty-card');
+ok((await pg.textContent('#view')).includes('Aucune session'), 'sessions : vide au départ (aucune donnée d\'exemple)');
+
+await admin(); await pg.click('[data-tab=admin]');
+for (const [sub, sel] of [['fix', '.ss-stack'], ['rep', '.ss-stack'], ['stats', '.stathead'], ['sec', '#oldPwd'], ['affiche', '#afQ'], ['cal', '#newSession']]) { await pg.click(`[data-act=sub][data-sub=${sub}]`); await pg.waitForSelector(sel); ok(true, `admin > ${sub}`); }
+await pg.fill('#ns-d', inDays(7)); await pg.fill('#ns-t', 'Soirée de test'); await pg.fill('#ns-c', '10'); await pg.click('[data-act=session-create]');
+await pg.waitForSelector('.ss-item >> text=Soirée de test'); ok(true, 'admin : session créée');
+await pg.fill('#ns-d', inDays(-5)); await pg.fill('#ns-t', 'Soirée passée'); await pg.click('[data-act=session-create]');
+await pg.waitForTimeout(400);
+ok(count('select count(*) from sessions') === 2, 'la base contient les 2 sessions (une passée)');
+ok(!(await pg.textContent('#view')).includes('Soirée passée'), 'la soirée passée n\'est pas affichée');
+
+await who('Lea'); await pg.waitForSelector('[data-tab=profile]:not([hidden])');
+await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.ss-hero');
+await pg.click('.ss-hero [data-act=rsvp][data-v$=":in"]'); await pg.waitForSelector('.ss-pill.ok'); ok(true, 'Lea : inscrite à la soirée');
+await pg.click('.ss-hero [data-act=session-open]'); await pg.click('[data-act=table-new]'); await pg.waitForSelector('#tf-g');
+await pg.selectOption('#tf-g', { index: 3 }); await pg.fill('#tf-n', '2'); await pg.click('[data-act=table-submit]');
+await pg.waitForSelector('.ss-table'); ok(true, 'Lea : table publiée');
+await reload(); await pg.click('#pickGuest'); await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.ss-hero');
+await pg.click('.ss-hero [data-act=session-open]'); await pg.waitForSelector('.ss-table');
+ok((await pg.textContent('#view')).includes('Lea'), 'après rechargement : la table et Lea sont toujours là (enregistré dans la base)');
+
+await who('Tom'); await pg.waitForSelector('[data-tab=profile]:not([hidden])');
+await pg.click('[data-act=table-join]'); await pg.waitForSelector('text=Tu es inscrit'); ok(true, 'Tom : rejoint la table');
+await pg.click('[data-tab=profile]'); await pg.waitForSelector('.ss-grid2'); ok((await pg.textContent('#view')).includes('Tom'), 'profil de Tom affiché');
+await pg.click('[data-tab=foryou]'); await pg.waitForSelector('.ss-subnav');
+await admin(); await pg.click('[data-tab=admin]'); await pg.click('[data-act=sub][data-sub=affiche]'); await pg.fill('#afQ', games[0].JEU.slice(0, 4)); await pg.click('#afSug [data-do=add]'); await pg.click('[data-do=pub]'); await pg.waitForSelector('.afstate.on');
+ok(pgdb.admin('select actif from affiche') === 't', 'affiche : publiée dans la base');
+await pg.click('[data-tab=catalogue]'); await pg.waitForSelector('#affiche:not([hidden])'); ok(true, 'bandeau visible dans le catalogue');
+await pg.click('[data-tab=catalogue]'); await pg.waitForSelector('#filtersCard');
+const total = +(await pg.textContent('#navCount'));
+if (await pg.isVisible('#filterToggle')) await pg.click('#filterToggle'); await pg.selectOption('#fJoueurs', '2');
+const two = +(await pg.textContent('#navCount')); ok(two > 0 && two < total, `filtre « 2 joueurs » : ${two} jeux sur ${total}`);
+await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « expliqueur » : aucun pour l\'instant');
+await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === total, 'réinitialiser remet tout le catalogue');
+await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
+await pg.click('[data-act=modal-close]'); await pg.evaluate(() => { location.hash = '#session-' + document.querySelector('[data-act=session-open]')?.dataset.sid; });
+ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
+await b.close(); srv.close(); pgdb.stop(); process.exit(fail ? 1 : 0);

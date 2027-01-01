@@ -13,7 +13,7 @@ export const S = {
   sub: { foryou: 'reco', admin: 'affiche' },
   sid: null,                                       // session ouverte dans l'onglet Sessions
   view: pref.get('ludo_view', isMobile() ? 'list' : 'grid'),
-  filters: { q: '', amb: '', duree: '', niveau: '', mode: '', format: '' },
+  filters: { q: '', amb: '', duree: '', niveau: '', mode: '', format: '', joueurs: '', expl: '' },
 };
 export const gameByKey = key => S.games.find(g => g.key === key);
 export const isGuest = () => !S.user;

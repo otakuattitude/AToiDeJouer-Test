@@ -24,7 +24,7 @@ async function run(fn, okMsg) {
   } catch { toast('Erreur réseau, réessayez.'); }
   await reloadClub();
 }
-const MSG = { full: 'Plus de place.', unknown_user: 'Profil inconnu : recharge la page.', denied: 'Accès refusé.' };
+const MSG = { full: 'Plus de place.', unknown_user: 'Profil inconnu : recharge la page.', denied: 'Accès refusé.', locked: 'Trop d\'essais : réessaie dans 15 minutes.' };
 const sessionOf = id => S.club.sessions.find(s => s.id === id);
 
 export function initClub() {

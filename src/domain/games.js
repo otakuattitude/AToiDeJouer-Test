@@ -38,3 +38,11 @@ export function interestedIn(g, wishes, ratings) {
   Object.entries(ratings).forEach(([u, r]) => { if (r[g.key] >= 4) set.add(u); });
   return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
 }
+
+/** « 2–4 » → { min: 2, max: 4 } ; « 4–8+ » → max illimité ; « ? » → null. */
+export function playersRange(g) {
+  const txt = String(g.players || ''), n = (txt.match(/\d+(?:[.,]\d+)?/g) || []).map(x => parseFloat(x.replace(',', '.')));
+  if (!n.length) return null;
+  return { min: Math.min(...n), max: /\+/.test(txt) ? Infinity : Math.max(...n) };
+}
+export const fitsPlayers = (g, count) => { const r = playersRange(g); return !!r && count >= r.min && count <= r.max; };
