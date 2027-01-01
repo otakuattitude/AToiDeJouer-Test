@@ -41,7 +41,8 @@ export function initTableForm() {
     'table-copy': () => { const { t, s, g } = read(); copyText(whatsappMessage({ ...t, players: [S.user] }, s, g), 'Annonce copiée : colle-la dans WhatsApp.'); },
     'table-submit': async () => {
       const { t } = read();
-      try { await club.createTable(t); } catch { return toast('Erreur réseau, réessayez.'); }
+      let r; try { r = await club.createTable(t); } catch { return toast('Erreur réseau, réessayez.'); }
+      if (r && r.result !== 'success') return toast('Table non publiée, réessayez.');
       closeModal(); S.tab = 'sessions'; S.sid = t.sid; await reloadClub(); toast('Table publiée. Copie l\'annonce pour le groupe WhatsApp.');
     },
   });

@@ -24,9 +24,11 @@ export function initCalendar() {
     'session-create': async () => {
       const v = id => $('#' + id).value.trim();
       if (!v('ns-d')) return toast('Choisis une date.');
-      await club.createSession({ title: v('ns-t') || 'Soirée jeux', type: v('ns-y'), lieu: v('ns-l'), date: v('ns-d'), h1: v('ns-a'), h2: v('ns-b'), cap: Math.max(2, +v('ns-c') || 24), note: '' });
+      const r = await club.createSession({ title: v('ns-t') || 'Soirée jeux', type: v('ns-y'), lieu: v('ns-l'), date: v('ns-d'), h1: v('ns-a'), h2: v('ns-b'), cap: Math.max(2, +v('ns-c') || 24), note: '' });
+      if (r.result === 'denied') return toast('Accès refusé : reconnecte-toi en admin.');
+      if (r.result !== 'success') return toast('Création impossible.');
       toast('Session créée.'); reloadClub();
     },
-    'session-del': async el => { await club.deleteSession(+el.dataset.id); toast('Session supprimée.'); reloadClub(); },
+    'session-del': async el => { const r = await club.deleteSession(+el.dataset.id); if (r.result !== 'success') return toast(r.result === 'denied' ? 'Accès refusé : reconnecte-toi en admin.' : 'Suppression impossible.'); toast('Session supprimée.'); reloadClub(); },
   });
 }

@@ -7,17 +7,24 @@ import { needLogin } from './auth.js';
 import { openTableForm } from '../views/tableForm.js';
 import { copyGameLink } from '../views/fiche.js';
 
-export const reloadClub = async () => { S.club = await club.load(S.games); requestRender(); };
+const EMPTY_CLUB = { sessions: [], tables: [], explainers: {}, reports: [] };
+/** Le catalogue marche même si la vie du club est indisponible : seul l'onglet Sessions affiche un avertissement. */
+export async function loadClub() {
+  try { S.club = await club.load(S.games); S.clubError = ''; }
+  catch (err) { S.club = EMPTY_CLUB; S.clubError = err.message === 'NOCLUB' ? "Le script Google n'est pas à jour : redéploie-le (Déployer > Gérer les déploiements > Nouvelle version)." : 'Les sessions sont indisponibles pour le moment.'; }
+}
+export const reloadClub = async () => { await loadClub(); requestRender(); };
 /** Exécute une action du club puis recharge les données. Refuse poliment les invités. */
 async function run(fn, okMsg) {
   if (isGuest()) return needLogin();
   try {
     const r = await fn();
-    if (r && r.result && r.result !== 'success') toast(r.result === 'full' ? 'Plus de place.' : 'Action impossible.');
+    if (r && r.result && r.result !== 'success') toast(MSG[r.result] || 'Action impossible.');
     else if (okMsg) toast(okMsg);
   } catch { toast('Erreur réseau, réessayez.'); }
   await reloadClub();
 }
+const MSG = { full: 'Plus de place.', unknown_user: 'Profil inconnu : recharge la page.', denied: 'Accès refusé.' };
 const sessionOf = id => S.club.sessions.find(s => s.id === id);
 
 export function initClub() {

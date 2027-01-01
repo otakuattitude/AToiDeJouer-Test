@@ -6,7 +6,7 @@ import { gauge, dateBox, avatar, avatars, person, typePill, pill, icon } from '.
 import { thumb } from '../components/games.js';
 import { clubIsDemo } from '../api/index.js';
 
-export const demoNote = () => clubIsDemo ? `<p class="ss-demo">${icon('flask')} Données d'exemple : les sessions et les tables ne sont pas encore enregistrées dans le Google Sheet.</p>` : '';
+export const demoNote = () => S.clubError ? `<p class="ss-demo err">${icon('triangle-exclamation')} ${esc(S.clubError)}</p>` : clubIsDemo ? `<p class="ss-demo">${icon('flask')} Données d'exemple : les sessions et les tables ne sont pas encore enregistrées dans le Google Sheet.</p>` : '';
 const tablesOf = sid => S.club.tables.filter(t => t.sid === sid);
 
 export function rsvpHtml(s) {

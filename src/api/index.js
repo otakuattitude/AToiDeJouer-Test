@@ -2,11 +2,9 @@
 import { CLUB_BACKEND } from '../config.js';
 import * as sheets from './sheets.js';
 import { demoClub } from './demoClub.js';
+import { sheetsClub } from './sheetsClub.js';
 
-// Pour passer la vie du club sur le Google Sheet : écrire sheetsClub.js (même contrat que demoClub.js) et passer CLUB_BACKEND à 'sheet'.
-export const club = (() => {
-  if (CLUB_BACKEND === 'sheet') throw new Error("CLUB_BACKEND='sheet' : src/api/sheetsClub.js n'est pas encore écrit.");
-  return demoClub;
-})();
+// CLUB_BACKEND (src/config.js) : 'sheet' = onglets du Google Sheet · 'demo' = données d'exemple en mémoire.
+export const club = CLUB_BACKEND === 'sheet' ? sheetsClub : demoClub;
 export const catalogue = sheets;
 export const clubIsDemo = CLUB_BACKEND === 'demo';

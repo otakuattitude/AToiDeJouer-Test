@@ -16,3 +16,8 @@ Ajouter un écran : une vue `renderX(el)` dans `views/`, l'entrée dans `TABS` (
 Ajouter une donnée du club : étendre le contrat dans `api/demoClub.js`, puis l'implémenter dans `api/sheetsClub.js` (étape 2).
 
 Apps Script : `Api.gs` contient la table `ACTIONS` (une action = un handler `action…(d, ctx)`). Les écritures admin appellent `requireAdmin_`.
+
+## Vie du club dans le Google Sheet
+Onglets créés automatiquement par `Club.gs` : Sessions, Inscriptions, Tables, TablesJoueurs (rang « joueur » ou « attente », l'ordre des lignes est l'ordre de la file), Expliqueurs, Signalements.
+Lecture : `GET ?sheet=club` renvoie tout en une requête (soirées passées exclues). Écritures : actions `club…` de la table `ACTIONS` (Api.gs). Capacité, places et promotion depuis la liste d'attente sont vérifiées côté serveur. Les actions admin vérifient le mot de passe (`requireAdmin_`).
+Dates et heures sont forcées en texte dans le Sheet (sinon Google les convertit en dates).

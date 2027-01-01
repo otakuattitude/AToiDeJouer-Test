@@ -18,10 +18,11 @@ export const sortSessions = list => [...list].sort((a, b) => a.date.localeCompar
 export const placesLeft = t => t.total - t.players.length;
 export const isFull = s => s.attendees.length >= s.cap;
 
+const siteLink = () => (typeof location !== 'undefined' && location.origin !== 'null' ? location.origin + location.pathname : '');
 export function whatsappMessage(table, session, game) {
   const left = placesLeft(table), p = dateParts(session.date);
   const places = left > 0 ? `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''} sur ${table.total}` : 'Complète';
-  return `Table ouverte ${p.long} !\n${game ? game.title : table.gameTitle} · ${table.heure}\n${places}${table.note ? '\n' + table.note : ''}\nJe m'inscris : atoidejouer.fr/#table-${table.id}`;
+  return `Table ouverte ${p.long} !\n${game ? game.title : table.gameTitle} · ${table.heure}\n${places}${table.note ? '\n' + table.note : ''}\nJe m'inscris sur le site : ${siteLink()}`;
 }
 
 /** Contenu d'un fichier .ics (agenda) pour une session. Heures lues dans « 19h » / « 22h30 ». */
