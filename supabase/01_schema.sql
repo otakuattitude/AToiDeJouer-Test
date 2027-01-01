@@ -16,6 +16,9 @@ create table if not exists public.membres (
   admin   boolean not null default false,
   cree_le timestamptz not null default now()
 );
+alter table public.membres add column if not exists nom_famille text;          -- identité réelle (jamais renvoyée au site)
+alter table public.membres add column if not exists email text;
+create unique index if not exists membres_email_unique on public.membres (lower(email)) where email is not null;
 create unique index if not exists membres_nom_unique on public.membres (prive.norm_txt(nom));
 
 create table if not exists public.membres_secrets (      -- mot de passe (haché) des admins et protection contre les essais répétés

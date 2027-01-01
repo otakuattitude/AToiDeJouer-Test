@@ -14,3 +14,8 @@ Environnements : `src/env.js` — hors prod le site utilise Supabase (test) ; `?
 Secrets : jamais de clé `service_role` ni de mot de passe de base dans le code. La clé « publishable » du site est publique par conception.
 Tests : `node tests/sql.test.mjs` (règles, sur un vrai PostgreSQL) et `node tests/e2e-pg.mjs` (le site complet dans un navigateur).
 Anti-pause (offre gratuite) : `.github/workflows/garder-supabase-eveille.yml`.
+
+## Profils (depuis janvier 2027)
+Création d'un profil : prénom (= nom affiché, unique), nom, e-mail (unique), mot de passe de 6 caractères minimum, haché dans `membres_secrets`. Nom et e-mail ne sont jamais renvoyés au site (`catalogue_lire` ne donne que prénom, admin, protégé).
+Tous les profils se connectent avec leur mot de passe (5 échecs = verrouillage 15 min). Un ancien profil sans mot de passe est « finalisé » à sa première sélection (`reclamer_membre`), une seule fois.
+Les actions courantes (noter, s'inscrire) restent identifiées par le prénom ; les actions admin re-vérifient le mot de passe à chaque fois.

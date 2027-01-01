@@ -12,7 +12,8 @@ const port = srv.address().port;
 const games = JSON.parse(fs.readFileSync(path.join(root, 'tests/games.json'), 'utf8')).map(g => ({ JEU: g.title, AMBIANCE: g.amb.join(' / '), DUREE: g.duree, JOUEURS: g.players, NIVEAU: g.niveau, MODE: g.modes.join(' / '), FORMAT: g.formats.join(' / ') }));
 const pgdb = startPg(); if (!pgdb) { console.log('PostgreSQL absent : test ignoré'); process.exit(0); }
 const q1 = t => "$q$" + String(t) + "$q$";
-pgdb.admin(`insert into membres (nom) values ('David'), ('Lea'), ('Tom'); select prive.definir_mdp_admin('David', 'okok12');`);
+pgdb.admin(`insert into membres (nom) values ('David'), ('Ancien'); select prive.definir_mdp_admin('David', 'okok12');`);      // « Ancien » = profil sans mot de passe
+for (const [p, n] of [['Lea', 'Martin'], ['Tom', 'Durand']]) pgdb.rpc('creer_membre', { p_prenom: p, p_nom: n, p_email: p.toLowerCase() + '@mail.fr', p_mdp: p.toLowerCase() + '123' });
 pgdb.admin(games.map(g => `insert into jeux (cle, titre, ambiance, duree, joueurs, niveau, mode, format) values (prive.norm_txt(${q1(g.JEU)}), ${q1(g.JEU)}, ${q1(g.AMBIANCE)}, ${q1(g.DUREE)}, ${q1(g.JOUEURS)}, ${q1(g.NIVEAU)}, ${q1(g.MODE)}, ${q1(g.FORMAT)})`).join(';\n'));
 const count = sql => +pgdb.admin(sql);
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -27,8 +28,12 @@ await pg.route('**/rest/v1/rpc/*', async r => {
   try { r.fulfill({ contentType: 'application/json', body: JSON.stringify(pgdb.rpc(new URL(q.url()).pathname.split('/').pop(), JSON.parse(q.postData() || '{}'))), headers: h }); }
   catch (e) { r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: String(e.message) }), headers: h }); }
 });
-const who = async name => { await pg.selectOption('#profileSelect', name); };
-const admin = async () => { await who('David'); await pg.fill('#pwInput', 'okok12'); await pg.click('#pwForm .primary'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
+const who = async name => {
+  await pg.selectOption('#profileSelect', name);
+  await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', name === 'David' ? 'okok12' : name.toLowerCase() + '123'); await pg.click('#pwForm .primary');
+  await pg.waitForSelector('#pwDialog', { state: 'hidden' });
+};
+const admin = async () => { await who('David'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
 const reload = async () => { await pg.reload(); await pg.waitForSelector('#pickDialog[open]'); };
 
 await pg.goto(`http://localhost:${port}/`);
@@ -74,5 +79,16 @@ await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === tot
 await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
 await pg.click('[data-act=modal-close]'); await pg.evaluate(() => { location.hash = '#session-' + document.querySelector('[data-act=session-open]')?.dataset.sid; });
+await pg.selectOption('#profileSelect', 'Lea'); await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', 'faux'); await pg.click('#pwForm .primary');
+await pg.waitForSelector('#pwError:not([hidden])'); ok(true, 'mauvais mot de passe refusé'); await pg.click('#pwCancel');
+await pg.selectOption('#profileSelect', '__new__'); await pg.waitForSelector('#newDialog[open]');
+await pg.fill('#newName', 'Zoe'); await pg.fill('#newFamily', 'Petit'); await pg.fill('#newEmail', 'zoe@mail.fr'); await pg.fill('#newPwd1', 'zoe123'); await pg.fill('#newPwd2', 'autre1'); await pg.click('#newForm .primary');
+ok((await pg.textContent('#newError')).includes('ne correspondent pas'), 'création : mots de passe différents refusés');
+await pg.fill('#newPwd2', 'zoe123'); await pg.click('#newForm .primary'); await pg.waitForSelector('#newDialog', { state: 'hidden' });
+ok(count("select count(*) from membres where nom = 'Zoe' and nom_famille = 'Petit' and email = 'zoe@mail.fr'") === 1, 'création : prénom, nom et e-mail enregistrés, connecté ensuite');
+await pg.selectOption('#profileSelect', 'Ancien'); await pg.waitForSelector('#newDialog[open]');
+ok((await pg.textContent('#newTitle')).includes('Finaliser'), 'ancien profil sans mot de passe : proposition de le finaliser');
+await pg.fill('#newFamily', 'Vieux'); await pg.fill('#newEmail', 'ancien@mail.fr'); await pg.fill('#newPwd1', 'vieux1'); await pg.fill('#newPwd2', 'vieux1'); await pg.click('#newForm .primary'); await pg.waitForSelector('#newDialog', { state: 'hidden' });
+ok(count("select count(*) from membres_secrets where nom = 'Ancien' and mdp_hash is not null") === 1, 'ancien profil finalisé avec un mot de passe');
 ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await b.close(); srv.close(); pgdb.stop(); process.exit(fail ? 1 : 0);

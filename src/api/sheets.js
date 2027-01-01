@@ -28,8 +28,8 @@ export async function loadCatalogue() {
   return { members, games, ratings, wishes, affiche: af && typeof af === 'object' && !Array.isArray(af) ? af : null, notesDown: n === null };
 }
 
-export const login = async (prenom, password) => (await post({ action: 'login', prenom, password })).result === 'success';
-export const createUser = prenom => post({ action: 'createUser', prenom });
+export const login = async (prenom, password) => (await post({ action: 'login', prenom, password })).result === 'success' ? 'success' : 'denied';
+export const createUser = d => post({ action: 'createUser', prenom: d.prenom });      // l'ancien script ne gère que le prénom
 export const updatePassword = (username, oldPassword, newPassword) => post({ action: 'updatePassword', username, oldPassword, newPassword });
 export const rate = (username, game, score) => post({ action: 'rate', username, gameTitle: game.title, ambiance: game.amb[0] || '', score });
 export const wish = (username, game, on) => post({ action: 'wish', username, gameTitle: game.title, on });

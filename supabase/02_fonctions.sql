@@ -11,11 +11,11 @@ $$ select left(btrim(regexp_replace(coalesce(t, ''), '^[=+\-@\s]+', '')), n) $$;
 create or replace function prive.membre(p_nom text) returns text language sql stable security definer set search_path = public, prive as
 $$ select nom from public.membres where prive.norm_txt(nom) = prive.norm_txt(p_nom) limit 1 $$;
 
--- Vérifie le mot de passe d'un admin. Retourne 'ok', 'denied' ou 'locked' (5 échecs = verrouillé 15 minutes).
-create or replace function prive.verif_admin(p_nom text, p_mdp text) returns text language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
+-- Vérifie le mot de passe d'un membre. Retourne 'ok', 'denied' ou 'locked' (5 échecs = verrouillé 15 minutes).
+create or replace function prive.verif_membre(p_nom text, p_mdp text) returns text language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
 declare m text; s public.membres_secrets%rowtype; ok boolean;
 begin
-  select nom into m from public.membres where prive.norm_txt(nom) = prive.norm_txt(p_nom) and admin;
+  m := prive.membre(p_nom);
   if m is null then perform pg_sleep(0.4); return 'denied'; end if;
   select * into s from public.membres_secrets where nom = m for update;
   if not found or s.mdp_hash is null or coalesce(p_mdp, '') = '' then perform pg_sleep(0.4); return 'denied'; end if;
@@ -29,6 +29,14 @@ begin
     verrou_jusqua = case when echecs + 1 >= 5 then now() + interval '15 minutes' else verrou_jusqua end where nom = m;
   perform pg_sleep(0.4);
   return 'denied';
+end $$;
+
+-- Idem, mais exige en plus que le membre soit administrateur.
+create or replace function prive.verif_admin(p_nom text, p_mdp text) returns text language plpgsql security definer set search_path = public, prive, pg_temp as $$
+declare r text := prive.verif_membre(p_nom, p_mdp);
+begin
+  if r = 'ok' and not exists (select 1 from public.membres where nom = prive.membre(p_nom) and admin) then return 'denied'; end if;
+  return r;
 end $$;
 
 -- Définit (ou remplace) le mot de passe d'un admin. À lancer UNIQUEMENT depuis le SQL Editor : le site n'y a pas accès.
@@ -83,21 +91,45 @@ end $$;
 
 /* ═════════ Membres et mots de passe ═════════ */
 
-create or replace function public.creer_membre(p_nom text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
-declare n text := prive.propre(p_nom, 30);
+-- Vérifications communes à la création et à la finalisation d'un profil.
+create or replace function prive.controle_identite(p_prenom text, p_famille text, p_email text, p_mdp text) returns text language sql immutable as $$
+  select case
+    when prive.propre(p_prenom, 30) = '' or prive.propre(p_famille, 40) = '' then 'error'
+    when lower(btrim(coalesce(p_email, ''))) !~ '^[^@\s]+@[^@\s]+\.[^@\s]{2,}$' or char_length(p_email) > 120 then 'invalid_email'
+    when char_length(coalesce(p_mdp, '')) < 6 then 'tooshort'
+    else 'ok' end $$;
+
+create or replace function public.creer_membre(p_prenom text, p_nom text, p_email text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
+declare n text := prive.propre(p_prenom, 30); c text := prive.controle_identite(p_prenom, p_nom, p_email, p_mdp); e text := lower(btrim(coalesce(p_email, '')));
 begin
-  if n = '' then return jsonb_build_object('result', 'error'); end if;
+  if c <> 'ok' then return jsonb_build_object('result', c); end if;
   if prive.membre(n) is not null then return jsonb_build_object('result', 'exists'); end if;
-  insert into public.membres (nom, admin) values (n, false);       -- toujours un membre simple, jamais admin
+  if exists (select 1 from public.membres where lower(email) = e) then return jsonb_build_object('result', 'email_used'); end if;
+  insert into public.membres (nom, admin, nom_famille, email) values (n, false, prive.propre(p_nom, 40), e);       -- toujours un membre simple, jamais admin
+  insert into public.membres_secrets (nom, mdp_hash) values (n, extensions.crypt(p_mdp, extensions.gen_salt('bf', 10)));
   return jsonb_build_object('result', 'success');
 end $$;
 
-create or replace function public.connexion_admin(p_nom text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
-declare r text := prive.verif_admin(p_nom, p_mdp);
+-- Finaliser un profil déjà existant mais sans mot de passe (anciens profils) : possible une seule fois.
+create or replace function public.reclamer_membre(p_prenom text, p_nom text, p_email text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
+declare m text := prive.membre(p_prenom); c text := prive.controle_identite(p_prenom, p_nom, p_email, p_mdp); e text := lower(btrim(coalesce(p_email, '')));
+begin
+  if m is null then return jsonb_build_object('result', 'error'); end if;
+  if exists (select 1 from public.membres_secrets where nom = m and mdp_hash is not null) then return jsonb_build_object('result', 'denied'); end if;
+  if c <> 'ok' then return jsonb_build_object('result', c); end if;
+  if exists (select 1 from public.membres where lower(email) = e and nom <> m) then return jsonb_build_object('result', 'email_used'); end if;
+  update public.membres set nom_famille = prive.propre(p_nom, 40), email = e where nom = m;
+  insert into public.membres_secrets (nom, mdp_hash) values (m, extensions.crypt(p_mdp, extensions.gen_salt('bf', 10)))
+    on conflict (nom) do update set mdp_hash = excluded.mdp_hash, echecs = 0, verrou_jusqua = null;
+  return jsonb_build_object('result', 'success');
+end $$;
+
+create or replace function public.connexion(p_nom text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare r text := prive.verif_membre(p_nom, p_mdp);
 begin return jsonb_build_object('result', case r when 'ok' then 'success' when 'locked' then 'locked' else 'denied' end); end $$;
 
 create or replace function public.changer_mdp(p_nom text, p_ancien text, p_nouveau text) returns jsonb language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
-declare r text := prive.verif_admin(p_nom, p_ancien);
+declare r text := prive.verif_membre(p_nom, p_ancien);
 begin
   if r = 'locked' then return jsonb_build_object('result', 'locked'); end if;
   if r <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
@@ -112,7 +144,8 @@ end $$;
 -- Tout le catalogue en un seul appel, dans la même forme que l'ancien script Google.
 create or replace function public.catalogue_lire() returns jsonb language sql stable security definer set search_path = public, prive as $$
 select jsonb_build_object(
-  'users',     coalesce((select jsonb_agg(jsonb_build_object('prenom', nom, 'admin', admin) order by nom) from public.membres), '[]'),
+  'users',     coalesce((select jsonb_agg(jsonb_build_object('prenom', m.nom, 'admin', m.admin, 'protege', s.mdp_hash is not null) order by m.nom)
+                  from public.membres m left join public.membres_secrets s on s.nom = m.nom), '[]'),
   'jeux',      coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                   'JEU', titre, 'AMBIANCE', ambiance, 'AMBIANCE2', ambiance2, 'DUREE', duree, 'JOUEURS', joueurs, 'NIVEAU', niveau,
                   'MODE', mode, 'MODE2', mode2, 'FORMAT', format, 'FORMAT2', format2, 'IMAGE', image, 'DESCRIPTION', description,
@@ -315,6 +348,10 @@ begin
   return jsonb_build_object('result', 'success');
 end $$;
 
+-- Ancienne version, remplacée par connexion() / creer_membre() à 4 paramètres.
+drop function if exists public.connexion_admin(text, text);
+drop function if exists public.creer_membre(text);
+
 /* ═════════ Droits : le site (rôle « anon ») ne peut appeler que la liste ci-dessous ═════════ */
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig from pg_proc p where p.pronamespace in ('public'::regnamespace, 'prive'::regnamespace) and p.prokind = 'f' loop
@@ -322,7 +359,7 @@ do $$ declare f record; begin
   end loop;
 end $$;
 grant execute on function
-  public.creer_membre(text), public.connexion_admin(text, text), public.changer_mdp(text, text, text),
+  public.creer_membre(text, text, text, text), public.reclamer_membre(text, text, text, text), public.connexion(text, text), public.changer_mdp(text, text, text),
   public.catalogue_lire(), public.noter(text, text, int), public.souhaiter(text, text, boolean),
   public.publier_affiche(text, text, boolean, text, text, jsonb),
   public.club_lire(), public.club_inscription(text, bigint, text),

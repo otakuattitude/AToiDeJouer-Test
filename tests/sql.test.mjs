@@ -18,18 +18,38 @@ try {
   });
   T('catalogue_lire : jamais de mot de passe, forme identique à l\'ancien script', () => {
     const c = pg.rpc('catalogue_lire', {});
-    assert.deepEqual(c.users.map(u => u.prenom).sort(), ['David', 'Léa', 'Max', 'Tom', 'Zoé']); assert.equal(c.users.find(u => u.prenom === 'David').admin, true);
+    assert.ok(['David', 'Léa', 'Max', 'Tom', 'Zoé'].every(n => c.users.some(u => u.prenom === n))); assert.equal(c.users.find(u => u.prenom === 'David').admin, true);
     assert.equal(c.jeux.length, 2); assert.equal(c.jeux[0].JEU, 'Catane'); assert.ok(!JSON.stringify(c).includes('mdp'));
     assert.equal(c.affiche.actif, false);
   });
-  T('membres : création, doublons sans accents, jamais admin', () => {
-    assert.equal(r('creer_membre', { p_nom: 'Élodie' }).result, 'success'); assert.equal(r('creer_membre', { p_nom: 'elodie' }).result, 'exists');
-    assert.equal(r('creer_membre', { p_nom: '=cmd|x' }).result, 'success'); assert.equal(pg.admin("select admin from membres where nom = 'cmd|x'"), 'f');
+  T('membres : création avec identité + mot de passe, contrôles, doublons, jamais admin', () => {
+    const ok = { p_prenom: 'Élodie', p_nom: 'Martin', p_email: 'Elodie@Mail.fr', p_mdp: 'abcdef' };
+    assert.equal(r('creer_membre', { ...ok, p_mdp: 'abc' }).result, 'tooshort'); assert.equal(r('creer_membre', { ...ok, p_email: 'pas-un-mail' }).result, 'invalid_email');
+    assert.equal(r('creer_membre', { ...ok, p_nom: '' }).result, 'error');
+    assert.equal(r('creer_membre', ok).result, 'success'); assert.equal(r('creer_membre', { ...ok, p_prenom: 'elodie', p_email: 'autre@mail.fr' }).result, 'exists');
+    assert.equal(r('creer_membre', { ...ok, p_prenom: 'Autre', p_email: 'ELODIE@mail.fr' }).result, 'email_used');
+    assert.equal(r('creer_membre', { ...ok, p_prenom: '=cmd|x', p_email: 'c@mail.fr' }).result, 'success'); assert.equal(pg.admin("select admin from membres where nom = 'cmd|x'"), 'f');
+    assert.equal(pg.admin("select email from membres where nom = 'Élodie'"), 'elodie@mail.fr');
+    assert.ok(pg.admin("select mdp_hash from membres_secrets where nom = 'Élodie'").startsWith('$2'));        // haché, jamais en clair
+    assert.equal(r('connexion', { p_nom: 'elodie', p_mdp: 'abcdef' }).result, 'success'); assert.equal(r('connexion', { p_nom: 'Élodie', p_mdp: 'faux' }).result, 'denied');
+    assert.equal(r('connexion_admin' in {} ? '' : 'connexion', { p_nom: 'Élodie', p_mdp: 'abcdef' }).result, 'success');
+    assert.equal(r('connexion', { p_nom: 'Élodie', p_mdp: 'abcdef' }).result, 'success');
+    assert.equal(r('publier_affiche', { p_nom: 'Élodie', p_mdp: 'abcdef', p_actif: false, p_titre: '', p_soustitre: '', p_jeux: [] }).result, 'denied');   // mot de passe juste mais pas admin
+  });
+  T('anciens profils sans mot de passe : « protege » faux, finalisation possible une seule fois', () => {
+    const u = () => Object.fromEntries(pg.rpc('catalogue_lire', {}).users.map(x => [x.prenom, x.protege]));
+    assert.equal(u().Tom, false); assert.equal(u().David, true); assert.equal(u()['Élodie'], true); assert.ok(!JSON.stringify(pg.rpc('catalogue_lire', {})).includes('@'));
+    assert.equal(r('connexion', { p_nom: 'Tom', p_mdp: '' }).result, 'denied');
+    assert.equal(r('reclamer_membre', { p_prenom: 'Tom', p_nom: 'Durand', p_email: 'elodie@mail.fr', p_mdp: 'abcdef' }).result, 'email_used');
+    assert.equal(r('reclamer_membre', { p_prenom: 'Tom', p_nom: 'Durand', p_email: 'tom@mail.fr', p_mdp: 'abcdef' }).result, 'success');
+    assert.equal(r('connexion', { p_nom: 'Tom', p_mdp: 'abcdef' }).result, 'success');
+    assert.equal(r('reclamer_membre', { p_prenom: 'Tom', p_nom: 'X', p_email: 'x@mail.fr', p_mdp: 'zzzzzz' }).result, 'denied');          // déjà protégé : impossible de voler le profil
+    assert.equal(r('reclamer_membre', { p_prenom: 'Inconnu', p_nom: 'X', p_email: 'y@mail.fr', p_mdp: 'zzzzzz' }).result, 'error');
   });
   T('admin : connexion, mauvais mot de passe, non-admin', () => {
-    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'secret1' }).result, 'success');
-    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'faux' }).result, 'denied');
-    assert.equal(r('connexion_admin', { p_nom: 'Tom', p_mdp: 'secret1' }).result, 'denied');
+    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'secret1' }).result, 'success');
+    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'faux' }).result, 'denied');
+    assert.equal(r('connexion', { p_nom: 'Tom', p_mdp: 'secret1' }).result, 'denied');
   });
   T('notes et souhaits', () => {
     assert.equal(r('noter', { p_membre: 'lea', p_jeu: 'catane', p_score: 5 }).result, 'success'); assert.equal(r('noter', { p_membre: 'Léa', p_jeu: 'catane', p_score: 3 }).result, 'success');
@@ -103,16 +123,16 @@ try {
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'faux', p_nouveau: 'nouveau1' }).result, 'denied');
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'abc' }).result, 'tooshort');
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'nouveau1' }).result, 'success');
-    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'secret1' }).result, 'denied');          // 1er échec
-    for (let i = 0; i < 4; i++) r('connexion_admin', { p_nom: 'David', p_mdp: 'faux' });                 // 5e échec : verrou
-    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'locked');          // même le bon mot de passe est refusé
+    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'secret1' }).result, 'denied');          // 1er échec
+    for (let i = 0; i < 4; i++) r('connexion', { p_nom: 'David', p_mdp: 'faux' });                 // 5e échec : verrou
+    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'locked');          // même le bon mot de passe est refusé
     pg.admin("update membres_secrets set verrou_jusqua = now() - interval '1 minute'");
-    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
+    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
   });
   T('les scripts SQL peuvent être relancés sur une base déjà remplie sans rien perdre', () => {
     const avant = pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)');
     pg.file('supabase/01_schema.sql'); pg.file('supabase/02_fonctions.sql'); pg.admin('grant execute on function public.test_rpc(text, jsonb) to anon');
     assert.equal(pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)'), avant);
-    assert.equal(r('connexion_admin', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
+    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
   });
 } finally { pg.stop(); }

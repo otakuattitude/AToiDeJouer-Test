@@ -21,11 +21,21 @@ export function enter(name, admin) {
 }
 function selectProfile(name) {
   const m = S.members.find(x => x.name === name); if (!m) return;
-  if (m.admin) { pending = name; $('#pwUser').textContent = name; $('#pwInput').value = ''; $('#pwError').hidden = true; $('#pwDialog').showModal(); $('#pwInput').focus(); }
+  if (!m.protege && catalogue.claimUser) showNewDialog(name);                        // ancien profil sans mot de passe : à finaliser
+  else if (m.protege) { pending = name; $('#pwUser').textContent = name; $('#pwInput').value = ''; $('#pwError').hidden = true; $('#pwDialog').showModal(); $('#pwInput').focus(); }
   else enter(name, false);
 }
 const backFromDialog = () => { if (!S.chosen) askWho(); else renderProfiles(); };
-const showNewDialog = () => { $('#newName').value = ''; $('#newError').hidden = true; $('#newDialog').showModal(); };
+let claiming = false;
+function showNewDialog(claim = '') {
+  claiming = !!claim;
+  ['newFamily', 'newEmail', 'newPwd1', 'newPwd2'].forEach(id => { $('#' + id).value = ''; });
+  $('#newName').value = claim; $('#newName').readOnly = claiming; $('#newError').hidden = true;
+  $('#newTitle').innerHTML = claiming ? '<i class="fa-solid fa-user-check"></i> Finaliser mon profil' : '<i class="fa-solid fa-user-plus"></i> Créer mon profil';
+  $('#newHint').textContent = claiming ? 'Ton profil existe déjà : complète tes informations et choisis un mot de passe pour le protéger.' : 'Ton prénom sert de nom de profil sur le site. Ton nom et ton e-mail ne sont visibles que de l\'association.';
+  $('#newOk').textContent = claiming ? 'Valider' : 'Créer';
+  $('#newDialog').showModal(); (claiming ? $('#newFamily') : $('#newName')).focus();
+}
 const newError = msg => { $('#newError').textContent = msg; $('#newError').hidden = false; };
 
 export function initAuth() {
@@ -43,25 +53,30 @@ export function initAuth() {
   $('#pwForm').onsubmit = async e => {
     e.preventDefault();
     const pw = $('#pwInput').value;
-    let ok = false;
-    try { ok = await catalogue.login(pending, pw); } catch { toast('Connexion au serveur impossible.'); return; }
-    if (ok) { sessionPw = pw; $('#pwDialog').close(); enter(pending, true); }
-    else { $('#pwError').hidden = false; $('#pwInput').select(); }
+    let r = 'denied';
+    try { r = await catalogue.login(pending, pw); } catch { toast('Connexion au serveur impossible.'); return; }
+    if (r === 'success') { sessionPw = pw; $('#pwDialog').close(); enter(pending, !!S.members.find(m => m.name === pending)?.admin); }
+    else { $('#pwError').textContent = r === 'locked' ? 'Trop d\'essais : réessaie dans 15 minutes.' : 'Mot de passe incorrect.'; $('#pwError').hidden = false; $('#pwInput').select(); }
   };
   $('#newCancel').onclick = () => { $('#newDialog').close(); backFromDialog(); };
   $('#newDialog').addEventListener('cancel', () => setTimeout(backFromDialog));
   $('#newForm').onsubmit = async e => {
     e.preventDefault();
-    const name = noAcc($('#newName').value);
-    if (!name) return;
-    if (S.members.some(m => m.name.toLowerCase() === name.toLowerCase())) return newError('Ce prénom existe déjà.');
+    const name = noAcc($('#newName').value), family = $('#newFamily').value.trim(), email = $('#newEmail').value.trim(), p1 = $('#newPwd1').value;
+    if (!name || !family) return newError('Renseigne ton prénom et ton nom.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return newError('Adresse e-mail invalide.');
+    if (p1.length < 6) return newError('Le mot de passe doit faire 6 caractères minimum.');
+    if (p1 !== $('#newPwd2').value) return newError('Les deux mots de passe ne correspondent pas.');
+    if (!claiming && S.members.some(m => m.name.toLowerCase() === name.toLowerCase())) return newError('Ce prénom existe déjà : ajoute par exemple l\'initiale de ton nom (ex. « Lea M »).');
+    const MSGS = { exists: 'Ce prénom existe déjà : ajoute par exemple l\'initiale de ton nom (ex. « Lea M »).', email_used: 'Cette adresse e-mail est déjà utilisée.', invalid_email: 'Adresse e-mail invalide.', tooshort: 'Le mot de passe doit faire 6 caractères minimum.', denied: 'Ce profil est déjà protégé : connecte-toi avec son mot de passe.' };
     try {
-      const r = await catalogue.createUser(name);
-      if (r.result === 'exists') return newError('Ce prénom existe déjà.');
-      if (r.result !== 'success') throw new Error(r.result);
+      const r = await (claiming ? catalogue.claimUser : catalogue.createUser)({ prenom: name, nom: family, email, password: p1 });
+      if (r.result !== 'success') return newError(MSGS[r.result] || 'Création impossible, réessayez.');
     } catch { return newError('Création impossible, réessayez.'); }
-    S.members.push({ name, admin: false }); S.members.sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
-    $('#newDialog').close(); enter(name, false); toast(`Bienvenue ${name} !`);
+    const known = S.members.find(m => m.name === name);
+    if (known) known.protege = true; else S.members.push({ name, admin: false, protege: true });
+    S.members.sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+    $('#newDialog').close(); enter(name, !!known?.admin); toast(claiming ? `Profil finalisé, bienvenue ${name} !` : `Bienvenue ${name} !`);
   };
   registerActions({ 'login-prompt': askWho });
 }

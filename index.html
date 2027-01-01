@@ -48,16 +48,21 @@
   <div class="actions"><button type="button" class="btn" id="pickNew"><i class="fa-solid fa-user-plus"></i> Créer mon profil</button><button class="btn primary">C'est parti !</button></div>
 </form></dialog>
 <dialog id="pwDialog"><form method="dialog" id="pwForm">
-  <h2><i class="fa-solid fa-lock"></i> Authentification admin</h2><p>Le profil de <strong id="pwUser"></strong> est protégé.</p>
+  <h2><i class="fa-solid fa-lock"></i> Connexion</h2><p>Mot de passe de <strong id="pwUser"></strong> :</p>
   <input id="pwInput" type="password" placeholder="Mot de passe…" required autocomplete="current-password">
   <p id="pwError" class="error" role="alert" hidden>Mot de passe incorrect.</p>
   <div class="actions"><button type="button" class="btn" id="pwCancel">Annuler</button><button class="btn primary">Valider</button></div>
 </form></dialog>
 <dialog id="newDialog"><form method="dialog" id="newForm">
-  <h2><i class="fa-solid fa-user-plus"></i> Créer mon profil</h2>
-  <input id="newName" placeholder="Prénom" required maxlength="30" aria-label="Prénom">
+  <h2 id="newTitle"><i class="fa-solid fa-user-plus"></i> Créer mon profil</h2>
+  <p class="muted" id="newHint">Ton prénom sert de nom de profil sur le site. Ton nom et ton e-mail ne sont visibles que de l'association.</p>
+  <input id="newName" placeholder="Prénom" required maxlength="30" aria-label="Prénom" autocomplete="given-name">
+  <input id="newFamily" placeholder="Nom" required maxlength="40" aria-label="Nom" autocomplete="family-name">
+  <input id="newEmail" type="email" placeholder="Adresse e-mail" required maxlength="120" aria-label="Adresse e-mail" autocomplete="email">
+  <input id="newPwd1" type="password" placeholder="Mot de passe (6 caractères minimum)" required minlength="6" aria-label="Mot de passe" autocomplete="new-password">
+  <input id="newPwd2" type="password" placeholder="Confirmer le mot de passe" required minlength="6" aria-label="Confirmer le mot de passe" autocomplete="new-password">
   <p id="newError" class="error" role="alert" hidden></p>
-  <div class="actions"><button type="button" class="btn" id="newCancel">Annuler</button><button class="btn primary">Créer</button></div>
+  <div class="actions"><button type="button" class="btn" id="newCancel">Annuler</button><button class="btn primary" id="newOk">Créer</button></div>
 </form></dialog>
 <div id="layer"></div>
 <footer class="foot">Vignettes : <a href="https://boardgamegeek.com" target="_blank" rel="noopener">Powered by BoardGameGeek</a></footer>
