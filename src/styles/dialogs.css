@@ -28,3 +28,8 @@ button{touch-action:manipulation}
 .pickitem:hover,.pickitem:focus-visible{border-color:var(--yellow);outline:0}.pickitem.on{border-color:var(--yellow);background:var(--card)}.pickitem .muted{font-size:.75rem;font-weight:600}
 
 .linkbtn{background:transparent;border:0;color:var(--muted);text-decoration:underline;padding:.2rem;align-self:center}
+
+/* Cases à cocher « catégories » du formulaire de jeu */
+.chkrow{display:flex;flex-wrap:wrap;gap:.4rem}
+.chk{display:inline-flex;align-items:center;gap:.35rem;background:var(--sec);border:1px solid var(--border);border-radius:999px;padding:.3rem .7rem;font-size:.85rem;font-weight:600;cursor:pointer}
+.chk:has(input:checked){background:var(--yellow);border-color:var(--yellow);color:#1b1b1b}.chk input{accent-color:var(--coral)}

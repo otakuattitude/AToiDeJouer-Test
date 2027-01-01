@@ -130,31 +130,45 @@ try {
     assert.equal(pg.admin(`select count(*) from inscriptions where session_id = ${s1}`), '0');
   });
   T('jeux : ajout, modification (renommage), photo, suppression — admins seulement', () => {
-    const g = { titre: 'Carcassonne', quantite: '2', proprietaire: 'Asso', ambiance: '🧠 Stratégie', duree: '🎲 30–60 min', joueurs: '2–5', niveau: '🌱 Débutant', mode: '⚔️ Compétitif', format: '🃏 Cartes',
+    const g = { titre: 'Carcassonne', quantite: '2', proprietaire: 'Asso', duree: '🎲 30–60 min', joueurs: '2–5', niveau: '🌱 Débutant', categories: [],
       description: 'Pose des tuiles.', image: 'https://exemple.fr/c.jpg', video: 'pas une url', pdf: '', memo: 'a;b' };
     const adm = { p_nom: 'David', p_mdp: 'secret1' };
     assert.equal(r('jeu_enregistrer', { p_nom: 'Tom', p_mdp: 'x', p_cle: null, p_jeu: g }).result, 'denied');
+    const cat = (type, libelle, emoji = '') => r('categorie_enregistrer', { ...adm, p_id: null, p_type: type, p_libelle: libelle, p_emoji: emoji }).id;
+    const [amb1, amb2, fmt1, fmt2] = [cat('ambiance', 'Stratégie', '🧠'), cat('ambiance', 'Fun', '😂'), cat('format', 'Cartes', '🃏'), cat('format', 'Dés', '🎲')];
+    assert.equal(cat('ambiance', 'stratégie'), amb1);                                                           // pas de doublon, même sans accent ni majuscule
+    assert.equal(r('categorie_enregistrer', { p_nom: 'Tom', p_mdp: 'x', p_id: null, p_type: 'mode', p_libelle: 'Z', p_emoji: '' }).result, 'denied');
+    g.categories = [amb1, amb2, fmt1, fmt2, 999999];                                                            // un identifiant inexistant est ignoré
     const c = r('jeu_enregistrer', { ...adm, p_cle: null, p_jeu: g }); assert.deepEqual([c.result, c.cle], ['success', 'carcassonne']);
     assert.equal(r('jeu_enregistrer', { ...adm, p_cle: null, p_jeu: g }).result, 'exists');
     const row = () => pg.rpc('catalogue_lire', {}).jeux.find(j => j.JEU.startsWith('Carc'));
+    assert.deepEqual([row().AMBIANCE, row().FORMAT, row().MODE, row().CATEGORIES.length], ['😂 Fun / 🧠 Stratégie', '🃏 Cartes / 🎲 Dés', undefined, 4]);
+    assert.equal(pg.rpc('catalogue_lire', {}).categories.find(x => x.id === amb1).nb, 1);
     assert.deepEqual([row().DESCRIPTION, row().IMAGE, row().VIDEO, row().QUANTITE, row().MEMO], ['Pose des tuiles.', 'https://exemple.fr/c.jpg', '', '2', 'a;b']);
     r('noter', { p_membre: 'Léa', p_jeu: 'carcassonne', p_score: 4 }); r('club_expliqueur', { p_membre: 'Léa', p_jeu: 'carcassonne' });
-    assert.equal(r('jeu_enregistrer', { ...adm, p_cle: 'carcassonne', p_jeu: { ...g, titre: 'Carcassonne Big Box', description: 'Modifié' } }).cle, 'carcassonne big box');
+    assert.equal(r('jeu_enregistrer', { ...adm, p_cle: 'carcassonne', p_jeu: { ...g, titre: 'Carcassonne Big Box', description: 'Modifié', categories: [amb1] } }).cle, 'carcassonne big box');
+    assert.equal(row().AMBIANCE, '🧠 Stratégie'); assert.equal(row().FORMAT, undefined);                        // la sélection remplace les anciennes catégories
     assert.equal(row().DESCRIPTION, 'Modifié'); assert.ok(pg.rpc('catalogue_lire', {}).notes.some(n => n.gameTitle === 'Carcassonne Big Box'));          // la note a suivi le renommage
     assert.ok(r('club_lire', {}).explainers['carcassonne big box']);
     const png = 'data:image/png;base64,iVBORw0KGgo=';
     assert.equal(r('jeu_image', { p_nom: 'Tom', p_mdp: 'x', p_cle: 'carcassonne big box', p_data: png }).result, 'denied');
     assert.equal(r('jeu_image', { ...adm, p_cle: 'carcassonne big box', p_data: 'javascript:alert(1)' }).result, 'error');
     assert.equal(r('jeu_image', { ...adm, p_cle: 'carcassonne big box', p_data: png }).result, 'success'); assert.equal(r('images_lire', {})['carcassonne big box'], png);
+    assert.equal(r('categorie_enregistrer', { ...adm, p_id: amb1, p_type: null, p_libelle: 'Réflexion', p_emoji: '🧩' }).result, 'success');     // renommer une catégorie la renomme partout
+    assert.equal(row().AMBIANCE, '🧩 Réflexion');
+    assert.equal(r('categorie_enregistrer', { ...adm, p_id: amb1, p_type: null, p_libelle: 'fun', p_emoji: '' }).result, 'exists');
+    assert.equal(r('categorie_supprimer', { p_nom: 'Tom', p_mdp: 'x', p_id: amb1 }).result, 'denied'); assert.equal(r('categorie_supprimer', { ...adm, p_id: amb1 }).result, 'success'); assert.equal(row().AMBIANCE, undefined);
     assert.equal(r('jeu_supprimer', { p_nom: 'Tom', p_mdp: 'x', p_cle: 'carcassonne big box' }).result, 'denied');
     assert.equal(r('jeu_supprimer', { ...adm, p_cle: 'carcassonne big box' }).result, 'success'); assert.equal(pg.admin("select count(*) from jeux_images"), '0');
   });
   T('import depuis l\'ancien Sheet : complète sans écraser, ignore les notes invalides', () => {
     const adm = { p_nom: 'David', p_mdp: 'secret1' };
-    const res = r('importer_sheet', { ...adm, p_jeux: [{ titre: 'Catane', description: 'Colonise', image: 'https://x.fr/c.png', joueurs: '9' }, { titre: 'Nouveau', duree: '15 min' }, { titre: '' }],
+    const res = r('importer_sheet', { ...adm, p_jeux: [{ titre: 'Catane', description: 'Colonise', image: 'https://x.fr/c.png', joueurs: '9', ambiance: '😂 Fun / 🧠 Stratégie', mode: '⚔️ Compétitif', format: '🎲 Dés / 🃏 Cartes' }, { titre: 'Nouveau', duree: '15 min' }, { titre: '' }],
       p_membres: ['Zoé', 'Nouvelle'], p_notes: [{ username: 'Zoe', gameTitle: 'Catane', score: 5 }, { username: 'Zoe', gameTitle: 'Inconnu', score: 5 }, { username: 'Zoe', gameTitle: 'Nouveau', score: 9 }], p_souhaits: [{ username: 'Max', gameTitle: 'Nouveau' }] });
     assert.deepEqual([res.result, res.jeux, res.membres, res.notes, res.souhaits], ['success', 2, 1, 1, 1]);
     const c = pg.rpc('catalogue_lire', {}).jeux.find(j => j.JEU === 'Catane'); assert.deepEqual([c.DESCRIPTION, c.JOUEURS], ['Colonise', '3–4']);   // description ajoutée, joueurs existants conservés
+    assert.deepEqual([c.AMBIANCE, c.MODE, c.FORMAT], ['😂 Fun / 🧠 Stratégie', '⚔️ Compétitif', '🃏 Cartes / 🎲 Dés']);          // catégories créées une fois chacune et reliées au jeu
+    assert.equal(pg.rpc('catalogue_lire', {}).categories.filter(x => x.libelle === 'Fun').length, 1);
     assert.equal(r('importer_sheet', { p_nom: 'Tom', p_mdp: 'x', p_jeux: [], p_membres: [], p_notes: [], p_souhaits: [] }).result, 'denied');
   });
   T('membres : liste complète et suppression réservées aux admins, pas d\'auto-suppression', () => {
@@ -192,6 +206,15 @@ try {
     assert.equal(r('connexion', { p_id: 'David', p_mdp: 'nouveau1' }).result, 'locked');          // même le bon mot de passe est refusé
     pg.admin("update membres_secrets set verrou_jusqua = now() - interval '1 minute'");
     assert.equal(r('connexion', { p_id: 'David', p_mdp: 'nouveau1' }).result, 'success');
+  });
+  T('reprise des anciennes colonnes ambiance / mode / format : une catégorie par valeur, sans doublon', () => {
+    pg.admin(`alter table jeux add column ambiance text, add column ambiance2 text, add column mode text, add column mode2 text, add column format text, add column format2 text;
+      insert into jeux (cle, titre, ambiance, ambiance2, mode, format) values ('mig1', 'Mig1', '🎭 Drame / 😂 Rire', '🕵️ Enquête', '🧑‍🤝‍🧑 Équipes', '🎲 Dés / 🃏 Cartes'), ('mig2', 'Mig2', 'Drame', null, null, '🃏 Cartes');`);
+    pg.file('supabase/01_schema.sql'); pg.file('supabase/02_fonctions.sql'); pg.admin('grant execute on function public.test_rpc(text, jsonb) to anon');
+    const c = pg.rpc('catalogue_lire', {}), g1 = c.jeux.find(x => x.JEU === 'Mig1'), g2 = c.jeux.find(x => x.JEU === 'Mig2');
+    assert.deepEqual([g1.AMBIANCE, g1.MODE, g1.FORMAT], ['🎭 Drame / 🕵️ Enquête / 😂 Rire', '🧑‍🤝‍🧑 Équipes', '🃏 Cartes / 🎲 Dés']);
+    assert.deepEqual([g2.AMBIANCE, g2.FORMAT], ['🎭 Drame', '🃏 Cartes']);                                       // « Drame » sans emoji retrouve la catégorie « 🎭 Drame »
+    assert.equal(c.categories.filter(x => x.libelle === 'Cartes').length, 1); assert.equal(pg.admin("select count(*) from information_schema.columns where table_name = 'jeux' and column_name in ('ambiance', 'mode', 'format')"), '0');
   });
   T('les scripts SQL peuvent être relancés sur une base déjà remplie sans rien perdre', () => {
     const avant = pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)');

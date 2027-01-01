@@ -3,7 +3,7 @@ import { pref, isMobile } from './dom.js';
 
 export const S = {
   // données du catalogue (Google Sheet)
-  games: [], members: [], ratings: {}, wishes: {}, affiche: null, loadError: '',
+  games: [], cats: [], members: [], ratings: {}, wishes: {}, affiche: null, loadError: '',
   // données de la vie du club (sessions, tables…) : voir api/club
   club: { sessions: [], tables: [], explainers: {}, reports: [] }, clubError: '',
   // session de l'utilisateur

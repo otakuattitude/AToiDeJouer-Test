@@ -23,3 +23,6 @@ Les actions courantes (noter, s'inscrire) restent identifiées par le prénom ; 
 ## Jeux, photos, import (janvier 2027)
 - Identifiant réel d'un membre = son **e-mail** (unique). Le nom affiché est le prénom ; si déjà pris, le serveur ajoute l'initiale du nom (« David M »), puis plus de lettres.
 - Admin > **Jeux** : ajouter / modifier / supprimer un jeu, photo (réduite à 400 px par le navigateur, stockée dans `jeux_images`, chargée après l'affichage), import de l'ancien Google Sheet (`importer_sheet`, ne supprime ni n'écrase rien).
+
+## Catégories (ambiances, modes, formats)
+Tables `categories` (type, libellé, emoji) et `jeux_categories` (liens jeu ↔ catégorie) : une seule liste partagée, plusieurs catégories par jeu, renommer ou supprimer une catégorie agit sur tous les jeux. Admin > Catégories pour les gérer, cases à cocher dans le formulaire de jeu. `01_schema.sql` reprend automatiquement les anciennes colonnes `ambiance/mode/format` puis les supprime (une seule fois).

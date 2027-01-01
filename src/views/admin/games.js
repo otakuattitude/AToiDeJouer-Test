@@ -11,9 +11,12 @@ import { icon } from '../../components/ui.js';
 let editing = null;          // null = liste · { key } = modification · { key: null } = nouveau jeu
 let query = '', photo;       // photo : undefined = inchangée · null = à retirer · "data:image/…" = nouvelle photo
 let el0 = null;
+const CATS = ['ambiance', 'mode', 'format'];
+const catsOf = type => S.cats.filter(c => c.type === type);
+const chk = (c, on) => `<label class="chk"><input type="checkbox" data-cat="${c.type}" value="${c.id}"${on ? ' checked' : ''}><span>${esc((c.emoji ? c.emoji + ' ' : '') + c.libelle)}</span></label>`;
 
 const FIELDS = [['quantite', 'Quantité', 'QUANTITE'], ['proprietaire', 'Propriétaire (Asso, prêteur…)', 'PROPRIETAIRE'], ['duree', 'Durée', 'DUREE'], ['joueurs', 'Joueurs (ex. 2–4)', 'JOUEURS'], ['niveau', 'Niveau', 'NIVEAU']];
-const MULTI = [['ambiance', 'Ambiance', 'AMBIANCE'], ['mode', 'Mode', 'MODE'], ['format', 'Format', 'FORMAT']];
+const MULTI = [['ambiance', 'Ambiance', 'AMBIANCE'], ['mode', 'Mode', 'MODE'], ['format', 'Format', 'FORMAT']];   // plusieurs catégories possibles, mais jamais de « combinaison » toute faite
 const raw = (g, k) => (g && g.raw && g.raw[k]) || '';
 const existing = k => [...new Set(S.games.map(g => String(g.raw?.[k] ?? '').trim()).filter(Boolean))].sort();
 
@@ -22,12 +25,14 @@ export function renderGamesAdmin(el) {
   if (!editing) return renderList(el);
   const g = editing.key ? S.games.find(x => x.key === editing.key) : null;
   const val = k => esc(g ? (k === 'titre' ? g.title : k === 'description' ? g.desc : k === 'image' ? raw(g, 'IMAGE') : k === 'video' ? g.video : k === 'pdf' ? g.pdf : k === 'memo' ? g.memo.join(' ; ') : '') : '');
-  const lists = FIELDS.concat(MULTI).map(([k, , R]) => `<datalist id="dl-${k}">${existing(R).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+  const lists = FIELDS.map(([k, , R]) => `<datalist id="dl-${k}">${existing(R).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('');
   el.innerHTML = `<div class="card ss-form">${lists}<span class="ss-label">${g ? 'Modifier « ' + esc(g.title) + ' »' : 'Nouveau jeu'}</span>
     <label class="ss-f">Titre<input id="gf-titre" value="${val('titre')}" maxlength="120" required></label>
     <div class="ss-row2">${FIELDS.slice(0, 2).map(([k, l, R]) => `<label class="ss-f">${l}<input id="gf-${k}" value="${esc(g ? raw(g, R) : k === 'quantite' ? '1' : '')}" list="dl-${k}"></label>`).join('')}</div>
     <div class="ss-row2 three">${FIELDS.slice(2).map(([k, l, R]) => `<label class="ss-f">${l}<input id="gf-${k}" value="${esc(g ? raw(g, R) : '')}" list="dl-${k}"></label>`).join('')}</div>
-    ${MULTI.map(([k, l, R]) => `<label class="ss-f">${l} <span class="muted small">— plusieurs valeurs : sépare par « / »</span><input id="gf-${k}" value="${esc(g ? [raw(g, R), raw(g, R + '2')].filter(Boolean).join(' / ') : '')}" list="dl-${k}"></label>`).join('')}
+    ${MULTI.map(([k, l]) => { const mine = new Set(g ? (g.raw?.CATEGORIES || []) : []);
+      return `<div class="ss-f"><span>${l} <span class="muted small">— coche une ou plusieurs catégories</span></span><div class="chkrow" id="gc-${k}">${catsOf(k).map(c => chk(c, mine.has(c.id))).join('') || '<span class="muted small">Aucune catégorie pour l\'instant.</span>'}</div>
+        <div class="ss-item" style="justify-content:flex-start"><input id="gn-${k}" placeholder="Nouvelle catégorie…" maxlength="40" aria-label="Nouvelle catégorie ${l}"><button type="button" class="btn sm" data-act="game-cat-add" data-cat="${k}">${icon('plus')} Ajouter</button></div></div>`; }).join('')}
     <label class="ss-f">Description<textarea id="gf-description" rows="4" maxlength="1500">${val('description')}</textarea></label>
     <label class="ss-f">Mémo de mise en place <span class="muted small">— points séparés par « ; »</span><input id="gf-memo" value="${val('memo')}"></label>
     <div class="ss-row2"><label class="ss-f">Vidéo d'explication (adresse)<input id="gf-video" value="${val('video')}" placeholder="https://…"></label><label class="ss-f">Livret de règles PDF (adresse)<input id="gf-pdf" value="${val('pdf')}" placeholder="https://…"></label></div>
@@ -88,11 +93,23 @@ export function initGamesAdmin() {
     'game-new': () => { editing = { key: null }; photo = undefined; renderGamesAdmin(el0); },
     'game-edit': el => { editing = { key: el.dataset.key }; photo = undefined; renderGamesAdmin(el0); },
     'game-cancel': back,
+    'game-cat-add': async el => {                              // crée la catégorie dans la base (pour tous les jeux), puis la coche ici sans recharger le formulaire
+      const k = el.dataset.cat, inp = $('#gn-' + k), v = inp.value.replace(/\s*\/\s*/g, ' ').trim(); if (!v) return;
+      try {
+        const r = await catalogue.saveCategory(S.user, adminPassword(), { type: k, libelle: v });
+        if (denied(r)) return; if (r.result !== 'success') return toast('Ajout impossible.');
+        let c = S.cats.find(x => x.id === r.id); if (!c) { c = { id: r.id, type: k, libelle: v, emoji: '', nb: 0 }; S.cats.push(c); }
+        const box = $('#gc-' + k), have = box.querySelector(`input[value="${c.id}"]`);
+        if (have) have.checked = true; else { box.querySelector('.muted')?.remove(); box.insertAdjacentHTML('beforeend', chk(c, true)); }
+        inp.value = '';
+      } catch { toast('Erreur réseau, réessayez.'); }
+    },
     'game-photo-clear': () => { photo = null; $('#gf-prev').innerHTML = icon('dice'); $('#gf-file').value = ''; $('#gf-image').value = ''; },
     'game-save': async () => {
       if (!S.admin || !adminPassword()) return toast('Reconnecte-toi en admin.');
       const v = id => $('#' + id).value.trim(), jeu = {};
-      ['titre', 'quantite', 'proprietaire', 'duree', 'joueurs', 'niveau', 'ambiance', 'mode', 'format', 'description', 'memo', 'video', 'pdf', 'image'].forEach(k => { jeu[k] = v('gf-' + k); });
+      ['titre', 'quantite', 'proprietaire', 'duree', 'joueurs', 'niveau', 'description', 'memo', 'video', 'pdf', 'image'].forEach(k => { jeu[k] = v('gf-' + k); });
+      jeu.categories = [...document.querySelectorAll('.chkrow input:checked')].map(i => +i.value);
       if (!jeu.titre) return toast('Donne un titre au jeu.');
       for (const k of ['video', 'pdf', 'image']) if (jeu[k] && !/^https?:\/\/\S+$/i.test(jeu[k])) return toast('Les adresses doivent commencer par https://');
       try {

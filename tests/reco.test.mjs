@@ -33,3 +33,10 @@ t('playersRange : tranches, « + », inconnu, nombre seul', () => {
   assert.ok(fitsPlayers({ players: '3–5' }, 4) && !fitsPlayers({ players: '3–5' }, 6) && !fitsPlayers({ players: '?' }, 2));
 });
 console.log('Tous les tests passent.');
+
+// Plusieurs valeurs dans une cellule : une catégorie par valeur, sans emoji, sans doublon « Cartes » / « 🃏 Cartes ».
+{
+  const { parseGame } = await import('../src/domain/games.js');
+  const g = parseGame({ '🎲 JEU': 'X', '🃏 FORMAT': '🎲 Dés / 🃏 Cartes', '👥 MODE': '⚔️ Compétitif / 🧑‍🤝‍🧑 Équipes', '🎭 AMBIANCE': '😂 Fun / 🧠 Stratégie' });
+  assert.deepEqual([g.formats, g.modes, g.amb], [['Dés', 'Cartes'], ['Compétitif', 'Équipes'], ['Fun', 'Stratégie']]);
+}

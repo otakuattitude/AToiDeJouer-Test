@@ -14,7 +14,8 @@ const pgdb = startPg(); if (!pgdb) { console.log('PostgreSQL absent : test ignor
 const q1 = t => "$q$" + String(t) + "$q$";
 pgdb.admin(`insert into membres (nom) values ('David'), ('Ancien'); select prive.definir_mdp_admin('David', 'okok12');`);      // « Ancien » = profil sans mot de passe
 for (const [p, n] of [['Lea', 'Martin'], ['Tom', 'Durand']]) pgdb.rpc('creer_membre', { p_prenom: p, p_nom: n, p_email: p.toLowerCase() + '@mail.fr', p_mdp: p.toLowerCase() + '123' });
-pgdb.admin(games.map(g => `insert into jeux (cle, titre, ambiance, duree, joueurs, niveau, mode, format) values (prive.norm_txt(${q1(g.JEU)}), ${q1(g.JEU)}, ${q1(g.AMBIANCE)}, ${q1(g.DUREE)}, ${q1(g.JOUEURS)}, ${q1(g.NIVEAU)}, ${q1(g.MODE)}, ${q1(g.FORMAT)})`).join(';\n'));
+pgdb.admin(games.map(g => `insert into jeux (cle, titre, duree, joueurs, niveau) values (prive.norm_txt(${q1(g.JEU)}), ${q1(g.JEU)}, ${q1(g.DUREE)}, ${q1(g.JOUEURS)}, ${q1(g.NIVEAU)});
+  select prive.lier_categories(prive.norm_txt(${q1(g.JEU)}), 'ambiance', ${q1(g.AMBIANCE)}, false), prive.lier_categories(prive.norm_txt(${q1(g.JEU)}), 'mode', ${q1(g.MODE)}, false), prive.lier_categories(prive.norm_txt(${q1(g.JEU)}), 'format', ${q1(g.FORMAT)}, false)`).join(';\n'));
 const count = sql => +pgdb.admin(sql);
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 let fail = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fail++; };
@@ -70,7 +71,7 @@ await pg.click('[data-tab=catalogue]'); await pg.waitForSelector('#filtersCard')
 const total = +(await pg.textContent('#navCount'));
 if (await pg.isVisible('#filterToggle')) await pg.click('#filterToggle'); await pg.selectOption('#fJoueurs', '2');
 const two = +(await pg.textContent('#navCount')); ok(two > 0 && two < total, `filtre « 2 joueurs » : ${two} jeux sur ${total}`);
-await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « expliqueur » : aucun pour l\'instant');
+await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « référent » : aucun pour l\'instant');
 await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === total, 'réinitialiser remet tout le catalogue');
 await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
@@ -89,14 +90,18 @@ await pg.fill('#newFamily', 'Vieux'); await pg.fill('#newEmail', 'ancien@mail.fr
 ok(count("select count(*) from membres_secrets where nom = 'Ancien' and mdp_hash is not null") === 1, 'ancien profil finalisé avec un mot de passe');
 pg.on('dialog', d => d.accept());
 await admin(); await pg.click('[data-tab=admin]'); await pg.click('[data-act=sub][data-sub=jeux]'); await pg.waitForSelector('[data-act=game-new]');
-await pg.click('[data-act=game-new]'); await pg.fill('#gf-titre', 'Jeu de Test'); await pg.fill('#gf-joueurs', '2–6'); await pg.fill('#gf-duree', '30 min'); await pg.fill('#gf-ambiance', 'Fun');
+await pg.click('[data-act=game-new]'); await pg.fill('#gf-titre', 'Jeu de Test'); await pg.fill('#gf-joueurs', '2–6'); await pg.fill('#gf-duree', '30 min'); await pg.check('#gc-ambiance input >> nth=0'); await pg.fill('#gn-format', 'Jeu de dés'); await pg.click('[data-act=game-cat-add][data-cat=format]'); await pg.waitForSelector('#gc-format .chk >> text=Jeu de dés'); await pg.fill('#gn-format', 'Jeu de rôle'); await pg.click('[data-act=game-cat-add][data-cat=format]'); await pg.waitForSelector('#gc-format .chk >> text=Jeu de rôle');
 await pg.fill('#gf-description', 'Une description écrite à la main.'); await pg.fill('#gf-memo', 'Étape 1 ; Étape 2');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 await pg.setInputFiles('#gf-file', { name: 'a.png', mimeType: 'image/png', buffer: png }); await pg.waitForSelector('#gf-prev img');
 await pg.click('[data-act=game-save]'); await pg.waitForSelector('.ss-item >> text=Jeu de Test'); ok(true, 'admin : jeu ajouté depuis le formulaire');
+ok(count("select count(*) from jeux_categories jc join categories c on c.id = jc.categorie_id where jc.jeu_cle = 'jeu de test' and c.type = 'format' and c.libelle in ('Jeu de dés', 'Jeu de rôle')") === 2 && count("select count(*) from jeux_categories jc join categories c on c.id = jc.categorie_id where jc.jeu_cle = 'jeu de test' and c.type = 'ambiance'") === 1, 'plusieurs formats enregistrés, un lien par catégorie');
 ok(count("select count(*) from jeux where cle = 'jeu de test' and description like 'Une description%'") === 1 && count("select count(*) from jeux_images where cle = 'jeu de test'") === 1, 'le jeu, sa description et sa photo sont en base');
 await pg.click('[data-act=game-edit][data-key="jeu de test"]'); await pg.fill('#gf-description', 'Description modifiée.'); await pg.click('[data-act=game-save]'); await pg.waitForSelector('.ss-item >> text=Jeu de Test');
 ok(count("select count(*) from jeux where description = 'Description modifiée.'") === 1, 'modification enregistrée');
+await pg.click('[data-act=sub][data-sub=categories]'); await pg.waitForSelector('[data-act=cat-edit]'); await pg.fill('#cn-mode', 'Mode de test'); await pg.click('[data-act=cat-add][data-type=mode]');
+await pg.waitForSelector('text=Mode de test'); ok(count("select count(*) from categories where type = 'mode' and libelle = 'Mode de test'") === 1, 'admin : catégorie ajoutée');
+await pg.click('[data-act=cat-edit] >> nth=0'); await pg.fill('#ce-lib', 'Renommée'); await pg.click('[data-act=cat-save]'); await pg.waitForSelector('text=Renommée'); ok(count("select count(*) from categories where libelle = 'Renommée'") === 1, 'admin : catégorie renommée');
 await pg.click('[data-tab=catalogue]'); await pg.waitForSelector('#filtersCard');
 await pg.evaluate(() => { location.hash = '#jeu-jeu%20de%20test'; }); await pg.waitForSelector('.ss-fiche');
 ok((await pg.textContent('.ss-fiche')).includes('Description modifiée.'), 'la fiche du jeu affiche sa description');

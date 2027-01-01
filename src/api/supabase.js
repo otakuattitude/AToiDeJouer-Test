@@ -13,7 +13,7 @@ export async function loadCatalogue() {
   const ratings = {}, wishes = {};
   (c.notes || []).forEach(r => { const u = noAcc(r.username), k = keyOf(r.gameTitle), s = +r.score; if (u && k && s > 0) (ratings[u] = ratings[u] || {})[k] = s; });
   (c.souhaits || []).forEach(r => { const u = noAcc(r.username), k = keyOf(r.gameTitle); if (u && k) (wishes[u] = wishes[u] || {})[k] = true; });
-  return { members, games, ratings, wishes, affiche: c.affiche || null, notesDown: false };
+  return { members, games, cats: Array.isArray(c.categories) ? c.categories : [], ratings, wishes, affiche: c.affiche || null, notesDown: false };
 }
 
 export const login = (identifiant, password) => rpc('connexion', { p_id: identifiant, p_mdp: password });           // { result: success | denied | locked | claim, nom, admin }
@@ -38,3 +38,5 @@ export const listMembers = (u, p) => rpc('membres_lire', adm(u, p));
 export const deleteMember = (u, p, cible) => rpc('membre_supprimer', { ...adm(u, p), p_cible: cible });
 export const addMember = (u, p, d) => rpc('membre_ajouter', { ...adm(u, p), p_prenom: d.prenom, p_famille: d.nom, p_email: d.email, p_admin: !!d.admin });
 export const setMemberAdmin = (u, p, cible, on) => rpc('membre_droits', { ...adm(u, p), p_cible: cible, p_admin: !!on });
+export const saveCategory = (u, p, d) => rpc('categorie_enregistrer', { ...adm(u, p), p_id: d.id || null, p_type: d.type || null, p_libelle: d.libelle, p_emoji: d.emoji || '' });
+export const deleteCategory = (u, p, id) => rpc('categorie_supprimer', { ...adm(u, p), p_id: id });

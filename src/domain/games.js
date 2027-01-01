@@ -9,7 +9,8 @@ export function parseGame(raw) {
   const f = n => String(m[n] ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim();   // retire les emojis en début de cellule (ex. « ⚡ 15–30 min »)
   const title = f('JEU');
   if (!title) return null;
-  const slash = v => v.split(/\s*\/\s*/).filter(Boolean);
+  const strip = v => v.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  const slash = v => v.split(/\s*\/\s*/).map(strip).filter(Boolean);   // « 🎲 Dés / 🃏 Cartes » → [« Dés », « Cartes »] : une catégorie par valeur, emoji retiré à chaque fois
   return {
     title, key: keyOf(title),
     amb: [f('AMBIANCE'), f('AMBIANCE2')].flatMap(slash), duree: f('DUREE') || '—', players: f('JOUEURS') || '?',
