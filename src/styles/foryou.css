@@ -1,0 +1,11 @@
+/* ===== Pour moi / Souhaits ===== */
+.banner{background:var(--card);border:1px solid var(--border);border-left:6px solid var(--yellow);border-radius:1rem;padding:1.3rem;margin-bottom:1.2rem;box-shadow:var(--shadow-up)}
+.banner h2{font-size:1.25rem;font-weight:800}.banner .u{background:var(--yellow);color:var(--on-yellow);border-radius:.4rem;padding:0 .45rem}.banner p{margin:.3rem 0 0}
+.wishbanner{border-left-color:var(--fav)}.wishbanner h2 i{color:var(--fav)}
+.recgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem}
+.rec{display:flex;flex-direction:column;justify-content:space-between;gap:1rem;margin:0}.rec h4{font-size:1rem;font-weight:700}.rec p{margin:.7rem 0 0;font-size:.85rem}
+.pill-amber,.pill-emerald{display:inline-block;font-size:.72rem;font-weight:800;padding:.15rem .65rem;border-radius:999px;color:#181818}
+.pill-amber{background:var(--yellow);color:var(--on-yellow)}.pill-emerald{background:var(--ok);color:var(--on-ok)}
+.recfoot{display:flex;justify-content:space-between;font-size:.8rem;border-top:1px solid var(--border);padding-top:.7rem}.recfoot em{color:var(--text);font-weight:800;font-style:normal}
+.empty-card{text-align:center;padding:2rem}.empty-card .big{font-size:2rem}.empty-card h3{margin:.6rem 0 .3rem}.empty-card .btn{margin-top:.8rem}
+

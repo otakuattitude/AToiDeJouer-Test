@@ -1,0 +1,27 @@
+/* ===== En-tête : fond bleu plein, liseré jaune 3px ===== */
+.app-header{position:sticky;top:0;z-index:50;background:var(--header);border-bottom:3px solid var(--yellow)}
+.hwrap{max-width:1600px;margin:auto;padding:.75rem 1.5rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:.75rem;flex:0 0 auto}
+.logo{width:2.9rem;height:2.9rem;border-radius:.8rem;background:var(--yellow);color:var(--on-yellow);display:grid;place-items:center;font-size:1.5rem}
+h1{font-size:1.45rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase;color:var(--yellow);line-height:1.05}
+.sub-brand{margin:.15rem 0 0;font-size:.64rem;font-weight:700;letter-spacing:.06em;color:var(--subbrand)}
+.navpill{display:flex;flex-wrap:wrap;gap:.25rem;padding:.25rem;background:var(--card);border:1px solid var(--border);border-radius:.9rem}
+.tab{border:0;background:none;color:var(--muted);padding:.55rem 1rem;border-radius:.65rem;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.tab i{margin-right:.4rem}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--yellow);color:var(--on-yellow);font-weight:800}
+.cnt{display:inline-block;margin-left:.3rem;background:var(--sec);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:0 .5rem;font-size:.72rem;font-weight:800;line-height:1.5}
+.tab.active .cnt{background:#181818;color:#FFFFFF;border-color:#181818}
+.hright{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.profilebox{display:flex;align-items:center;gap:.6rem;background:var(--card);border:1px solid var(--border);border-radius:.9rem;padding:.3rem .8rem .3rem .3rem}
+.avatar{width:2.2rem;height:2.2rem;border-radius:50%;background:var(--avbg);color:var(--avtx);display:grid;place-items:center;font-size:.95rem;flex:0 0 auto}
+.profilebox select{border:0;background:transparent;padding:0;font-weight:800;font-size:.95rem}
+.badge{background:var(--yellow);color:var(--on-yellow);font-weight:800;font-size:.65rem;padding:.1rem .55rem;border-radius:999px}
+select,input{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:.75rem;padding:.6rem .75rem;font:inherit;font-size:.9rem;font-weight:600}
+input::placeholder{color:var(--muted);opacity:.85;font-weight:600}option{background:var(--input);color:var(--text)}
+#themeSelect{background:var(--card)}
+
+/* Bandeau bleu : les cartes de contenu montent à cheval dessus */
+.band{height:120px;background:var(--header)}
+main{max-width:1280px;margin:-76px auto 0;padding:0 1rem 1.5rem;position:relative}
+

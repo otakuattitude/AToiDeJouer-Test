@@ -1,0 +1,13 @@
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 'Montserrat',ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding-bottom:4rem;transition:background-color .2s,color .2s}
+h1,h2,h3,h4{margin:0;color:var(--text)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+.muted{color:var(--muted)} .b{font-weight:700}
+.tiny{display:block;font-size:.65rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--muted)}
+/* Icônes d'accompagnement (couleurs de la charte uniquement) */
+.ic-amber,.ic-emerald,.ic-cyan,.ic-purple{color:var(--blue-ic)}.ic-rose{color:var(--fav)}
+h2.ic-emerald,h2.ic-amber,h2.ic-purple,h3.ic-amber,h3.ic-emerald,h3.ic-cyan,h3.ic-purple,h3.ic-rose{color:var(--text)}
+h3.sub i{color:var(--blue-ic)}h3.sub.ic-rose i{color:var(--fav)}
+
