@@ -108,5 +108,10 @@ ok((await pg.textContent('#adminBody')).includes('tom@mail.fr') && (await pg.tex
 ok(await pg.locator('[data-act=member-del][data-name=David]').count() === 0, 'admin : pas de bouton pour se supprimer soi-même');
 await pg.click('[data-act=member-del][data-name=Tom]'); await pg.waitForFunction(() => !document.querySelector('[data-act=member-del][data-name=Tom]'));
 ok(count('select count(*) from membres') === before - 1 && count("select count(*) from membres where nom = 'Tom'") === 0, 'admin : membre supprimé');
+await pg.click('[data-act=member-add]'); await pg.fill('#ma-p', 'Nina'); await pg.fill('#ma-n', 'Blanc'); await pg.fill('#ma-e', 'nina@mail.fr'); await pg.check('#ma-a'); await pg.click('[data-act=member-add-save]');
+await pg.waitForSelector('[data-act=member-role][data-name=Nina]'); ok(count("select count(*) from membres where nom = 'Nina' and admin and email = 'nina@mail.fr'") === 1, 'admin : membre ajouté directement (en admin)');
+await pg.click('[data-act=member-role][data-name=Nina]'); await pg.waitForSelector('[data-act=member-role][data-name=Nina][data-admin="1"]');
+ok(count("select count(*) from membres where nom = 'Nina' and not admin") === 1, 'admin : droits d\'admin retirés');
+await pg.click('[data-act=member-role][data-name=Nina]'); await pg.waitForSelector('[data-act=member-role][data-name=Nina][data-admin="0"]'); ok(count("select count(*) from membres where nom = 'Nina' and admin") === 1, 'admin : membre promu admin');
 ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await b.close(); srv.close(); pgdb.stop(); process.exit(fail ? 1 : 0);

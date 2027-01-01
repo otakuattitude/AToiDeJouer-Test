@@ -28,10 +28,10 @@ function openLogin() { $('#loginId').value = ''; $('#loginPwd').value = ''; $('#
 const loginError = m => { $('#loginError').textContent = m; $('#loginError').hidden = false; };
 
 let claiming = false;
-function showNewDialog(claim = '') {
+function showNewDialog(claim = '', email = '') {
   claiming = !!claim;
   ['newFamily', 'newEmail', 'newPwd1', 'newPwd2'].forEach(id => { $('#' + id).value = ''; });
-  $('#newName').value = claim; $('#newName').readOnly = claiming; $('#newError').hidden = true;
+  $('#newEmail').value = email; $('#newName').value = claim; $('#newName').readOnly = claiming; $('#newError').hidden = true;
   $('#newTitle').innerHTML = claiming ? '<i class="fa-solid fa-user-check"></i> Finaliser mon profil' : '<i class="fa-solid fa-user-plus"></i> Créer un compte';
   $('#newHint').textContent = claiming ? 'Ton profil existe déjà : complète tes informations et choisis un mot de passe pour le protéger.' : 'Ton prénom sert de nom de profil sur le site. Ton nom et ton e-mail ne sont visibles que de l\'association.';
   $('#newOk').textContent = claiming ? 'Valider' : 'Créer';
@@ -55,7 +55,7 @@ export function initAuth() {
     }
     let r;
     try { r = await catalogue.login(id, pw); } catch { return loginError('Connexion au serveur impossible.'); }
-    if (r.result === 'claim') { $('#loginDialog').close(); return showNewDialog(noAcc(r.nom)); }        // ancien profil sans mot de passe
+    if (r.result === 'claim') { $('#loginDialog').close(); return showNewDialog(noAcc(r.nom), id.includes('@') ? id : ''); }        // ancien profil sans mot de passe
     if (r.result === 'locked') return loginError('Trop d\'essais : réessaie dans 15 minutes.');
     if (r.result !== 'success') { $('#loginPwd').select(); return loginError(LEGACY ? 'Mot de passe incorrect.' : 'E-mail ou mot de passe incorrect.'); }
     const name = noAcc(r.nom || id);

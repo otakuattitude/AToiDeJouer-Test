@@ -167,6 +167,22 @@ try {
     assert.equal(r('membre_supprimer', { ...adm, p_cible: 'zoe' }).result, 'success');
     assert.equal(pg.admin("select count(*) from membres where nom = 'Zoé'"), '0'); assert.equal(pg.admin("select count(*) from notes where membre = 'Zoé'"), '0');
   });
+  T('admins : ajouter un profil, nommer / retirer un admin, garde-fous', () => {
+    const adm = { p_nom: 'David', p_mdp: 'secret1' }, nu = { p_prenom: 'Camille', p_famille: 'Roux', p_email: 'camille@mail.fr', p_admin: false };
+    assert.equal(r('membre_ajouter', { p_nom: 'Tom', p_mdp: 'abcdef', ...nu }).result, 'denied');
+    assert.equal(r('membre_ajouter', { ...adm, ...nu, p_email: 'pas-un-mail' }).result, 'invalid_email'); assert.equal(r('membre_ajouter', { ...adm, ...nu, p_famille: '' }).result, 'error');
+    assert.deepEqual([r('membre_ajouter', { ...adm, ...nu }).result, r('membre_ajouter', { ...adm, ...nu }).result], ['success', 'email_used']);
+    assert.equal(r('membre_ajouter', { ...adm, ...nu, p_email: 'c2@mail.fr', p_famille: 'Roussel' }).nom, 'Camille R');                       // homonyme : nom affiché distinct
+    assert.equal(r('connexion', { p_id: 'camille@mail.fr', p_mdp: '' }).result, 'claim');                                                     // sans mot de passe : il le choisira lui-même
+    assert.equal(r('reclamer_membre', { p_prenom: 'Camille', p_nom: 'Roux', p_email: 'camille@mail.fr', p_mdp: 'camille1' }).result, 'success');
+    assert.equal(r('membre_droits', { p_nom: 'Tom', p_mdp: 'abcdef', p_cible: 'Camille', p_admin: true }).result, 'denied');
+    assert.equal(r('membre_droits', { ...adm, p_cible: 'David', p_admin: false }).result, 'self'); assert.equal(r('membre_droits', { ...adm, p_cible: 'Inconnu', p_admin: true }).result, 'error');
+    assert.equal(r('membre_droits', { ...adm, p_cible: 'Camille', p_admin: true }).result, 'success');
+    assert.deepEqual(r('connexion', { p_id: 'camille@mail.fr', p_mdp: 'camille1' }), { result: 'success', nom: 'Camille', admin: true });
+    assert.equal(r('club_supprimer_session', { p_nom: 'Camille', p_mdp: 'camille1', p_id: 0 }).result, 'success');                                // la nouvelle admin a bien les droits
+    assert.equal(r('membre_droits', { ...adm, p_cible: 'Camille', p_admin: false }).result, 'success');
+    assert.equal(r('club_supprimer_session', { p_nom: 'Camille', p_mdp: 'camille1', p_id: 0 }).result, 'denied');
+  });
   T('mot de passe : changement, trop court, verrouillage après 5 échecs', () => {
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'faux', p_nouveau: 'nouveau1' }).result, 'denied');
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'abc' }).result, 'tooshort');

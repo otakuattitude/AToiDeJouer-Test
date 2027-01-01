@@ -99,25 +99,29 @@ create or replace function prive.controle_identite(p_prenom text, p_famille text
     when char_length(coalesce(p_mdp, '')) < 6 then 'tooshort'
     else 'ok' end $$;
 
+-- Nom affiché libre : le prénom ; s'il existe déjà on ajoute l'initiale du nom, puis plus de lettres, puis un numéro.
+create or replace function prive.nom_libre(p_prenom text, p_famille text) returns text language plpgsql stable security definer set search_path = public, prive as $$
+declare base text := prive.propre(p_prenom, 24); fam text := prive.propre(p_famille, 40); n text := prive.propre(p_prenom, 24); k int;
+begin
+  if prive.membre(n) is null then return n; end if;
+  k := 1;
+  loop
+    n := base || ' ' || initcap(left(fam, k));
+    exit when prive.membre(n) is null or k >= char_length(fam);
+    k := k + 1;
+  end loop;
+  k := 2;
+  while prive.membre(n) is not null loop n := base || ' ' || initcap(left(fam, 1)) || k; k := k + 1; end loop;
+  return n;
+end $$;
+
 create or replace function public.creer_membre(p_prenom text, p_nom text, p_email text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
-declare base text := prive.propre(p_prenom, 24); fam text := prive.propre(p_nom, 40); c text := prive.controle_identite(p_prenom, p_nom, p_email, p_mdp);
-        e text := lower(btrim(coalesce(p_email, ''))); n text; k int;
+declare c text := prive.controle_identite(p_prenom, p_nom, p_email, p_mdp); e text := lower(btrim(coalesce(p_email, ''))); n text;
 begin
   if c <> 'ok' then return jsonb_build_object('result', c); end if;
   if exists (select 1 from public.membres where lower(email) = e) then return jsonb_build_object('result', 'email_used'); end if;
-  -- L'identifiant réel d'un membre est son e-mail. Le nom affiché est le prénom ; s'il existe déjà on ajoute l'initiale du nom, puis plus de lettres, puis un numéro.
-  n := base;
-  if prive.membre(n) is not null then
-    k := 1;
-    loop
-      n := base || ' ' || initcap(left(fam, k));
-      exit when prive.membre(n) is null or k >= char_length(fam);
-      k := k + 1;
-    end loop;
-    k := 2;
-    while prive.membre(n) is not null loop n := base || ' ' || initcap(left(fam, 1)) || k; k := k + 1; end loop;
-  end if;
-  insert into public.membres (nom, admin, nom_famille, email) values (n, false, fam, e);       -- toujours un membre simple, jamais admin
+  n := prive.nom_libre(p_prenom, p_nom);         -- l'identifiant réel d'un membre est son e-mail ; le nom affiché reste distinct
+  insert into public.membres (nom, admin, nom_famille, email) values (n, false, prive.propre(p_nom, 40), e);       -- toujours un membre simple, jamais admin
   insert into public.membres_secrets (nom, mdp_hash) values (n, extensions.crypt(p_mdp, extensions.gen_salt('bf', 10)));
   return jsonb_build_object('result', 'success', 'nom', n);
 end $$;
@@ -481,6 +485,29 @@ begin
     from public.membres m left join public.membres_secrets s on s.nom = m.nom), '[]'));
 end $$;
 
+-- Un admin ajoute un profil (sans mot de passe : la personne le choisira en se connectant la première fois avec son e-mail), simple ou admin.
+create or replace function public.membre_ajouter(p_nom text, p_mdp text, p_prenom text, p_famille text, p_email text, p_admin boolean) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare c text := prive.controle_identite(p_prenom, p_famille, p_email, 'xxxxxx'); e text := lower(btrim(coalesce(p_email, ''))); n text;
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  if c <> 'ok' then return jsonb_build_object('result', c); end if;
+  if exists (select 1 from public.membres where lower(email) = e) then return jsonb_build_object('result', 'email_used'); end if;
+  n := prive.nom_libre(p_prenom, p_famille);
+  insert into public.membres (nom, admin, nom_famille, email) values (n, coalesce(p_admin, false), prive.propre(p_famille, 40), e);
+  return jsonb_build_object('result', 'success', 'nom', n);
+end $$;
+
+-- Nommer ou retirer un administrateur. On ne peut pas modifier ses propres droits (il reste donc toujours au moins un admin).
+create or replace function public.membre_droits(p_nom text, p_mdp text, p_cible text, p_admin boolean) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare c text := prive.membre(p_cible);
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  if c is null then return jsonb_build_object('result', 'error'); end if;
+  if c = prive.membre(p_nom) then return jsonb_build_object('result', 'self'); end if;
+  update public.membres set admin = coalesce(p_admin, false) where nom = c;
+  return jsonb_build_object('result', 'success');
+end $$;
+
 -- Supprime un membre et ses données (notes, souhaits, inscriptions, places aux tables, et les tables qu'il a lancées). Un admin ne peut pas se supprimer lui-même.
 create or replace function public.membre_supprimer(p_nom text, p_mdp text, p_cible text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
 declare c text := prive.membre(p_cible);
@@ -505,7 +532,7 @@ end $$;
 grant execute on function
   public.creer_membre(text, text, text, text), public.reclamer_membre(text, text, text, text), public.connexion(text, text), public.changer_mdp(text, text, text),
   public.catalogue_lire(), public.images_lire(), public.jeu_enregistrer(text, text, text, jsonb), public.jeu_supprimer(text, text, text),
-  public.jeu_image(text, text, text, text), public.membres_lire(text, text), public.membre_supprimer(text, text, text), public.importer_sheet(text, text, jsonb, jsonb, jsonb, jsonb), public.noter(text, text, int), public.souhaiter(text, text, boolean),
+  public.jeu_image(text, text, text, text), public.membres_lire(text, text), public.membre_ajouter(text, text, text, text, text, boolean), public.membre_droits(text, text, text, boolean), public.membre_supprimer(text, text, text), public.importer_sheet(text, text, jsonb, jsonb, jsonb, jsonb), public.noter(text, text, int), public.souhaiter(text, text, boolean),
   public.publier_affiche(text, text, boolean, text, text, jsonb),
   public.club_lire(), public.club_inscription(text, bigint, text),
   public.club_creer_table(text, bigint, text, text, text, int, text, boolean, text),

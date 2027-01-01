@@ -36,3 +36,5 @@ export const importSheet = (u, p, d) => rpc('importer_sheet', { ...adm(u, p), p_
 // ── Gestion des membres (admins) ──
 export const listMembers = (u, p) => rpc('membres_lire', adm(u, p));
 export const deleteMember = (u, p, cible) => rpc('membre_supprimer', { ...adm(u, p), p_cible: cible });
+export const addMember = (u, p, d) => rpc('membre_ajouter', { ...adm(u, p), p_prenom: d.prenom, p_famille: d.nom, p_email: d.email, p_admin: !!d.admin });
+export const setMemberAdmin = (u, p, cible, on) => rpc('membre_droits', { ...adm(u, p), p_cible: cible, p_admin: !!on });
