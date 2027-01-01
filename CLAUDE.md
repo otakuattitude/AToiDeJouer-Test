@@ -27,3 +27,6 @@ Les soirées passées restent dans le Sheet (statistiques) mais ne sont plus ser
 Deux environnements : prod et test, chacun avec son dépôt, son Sheet et son script. Le code du site est identique : `src/env.js` choisit le script selon l'adresse du site (tout ce qui n'est pas la prod utilise le test). Seul `SPREADSHEET_ID` (apps-script/Config.gs, dans l'éditeur Google) diffère. Ne jamais mélanger. Pas de copier-coller de fichiers : tout passe par git.
 Tests : `npm test` (domaine, vrai code Apps Script sur faux Sheet, navigateur de bout en bout). `npm run build:gs` assemble le script en un fichier à coller dans Google.
 À faire : verrouillage après 5 échecs de connexion (Auth.gs), étape 3 (admin catalogue et membres), étape 4 (parties, badges, stats), logo de l'asso et « Powered by BoardGameGeek ».
+
+## Vocabulaire
+- Le membre qui sait expliquer un jeu s'appelle **référent** dans l'interface (« Je suis référent de ce jeu », filtre « Avec un référent au club »). Dans le code et la base, les noms techniques restent `explainers` / `expliqueurs` : ne pas les renommer.

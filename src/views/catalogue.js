@@ -18,7 +18,7 @@ const SKELETON = `
   <div class="selects" id="filterSelects">
     <select id="fAmbiance" aria-label="Ambiance"></select><select id="fDuree" aria-label="Durée"></select><select id="fNiveau" aria-label="Niveau"></select>
     <select id="fMode" aria-label="Mode"></select><select id="fFormat" aria-label="Format"></select>
-    <select id="fJoueurs" aria-label="Nombre de joueurs"></select><select id="fExpl" aria-label="Expliqueur"></select>
+    <select id="fJoueurs" aria-label="Nombre de joueurs"></select><select id="fExpl" aria-label="Référent"></select>
   </div>
 </div>
 <div class="card viewbar">
@@ -43,7 +43,7 @@ function mount(el) {
   fill('#fNiveau', 'Niveau (Tous)', G.map(g => g.niveau), f.niveau); fill('#fMode', 'Mode (Tous)', G.flatMap(g => g.modes), f.mode);
   fill('#fFormat', 'Format (Tous)', G.flatMap(g => g.formats), f.format);
   $('#fJoueurs').innerHTML = '<option value="">Joueurs (Tous)</option>' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${String(n) === f.joueurs ? ' selected' : ''}>${n} joueur${n > 1 ? 's' : ''}${n === 8 ? ' et +' : ''}</option>`).join('');
-  $('#fExpl').innerHTML = `<option value="">Expliqueur (Indifférent)</option><option value="oui"${f.expl === 'oui' ? ' selected' : ''}>Avec un expliqueur au club</option>`;
+  $('#fExpl').innerHTML = `<option value="">Référent (Indifférent)</option><option value="oui"${f.expl === 'oui' ? ' selected' : ''}>Avec un référent au club</option>`;
   $('#search').value = f.q;
 }
 export function filteredGames() {

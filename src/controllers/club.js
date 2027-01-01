@@ -1,4 +1,4 @@
-// Actions de la vie du club : participer à une soirée, rejoindre une table, devenir expliqueur, signaler du matériel.
+// Actions de la vie du club : participer à une soirée, rejoindre une table, devenir référent d'un jeu, signaler du matériel.
 import { S, gameByKey, isGuest } from '../core/state.js';
 import { toast, requestRender, registerActions, copyText } from '../core/ui.js';
 import { club } from '../api/index.js';
@@ -38,7 +38,7 @@ export function initClub() {
     'table-new': el => isGuest() ? needLogin() : openTableForm(+el.dataset.sid || undefined, el.dataset.key),
     'table-wa': el => { const t = S.club.tables.find(x => x.id === +el.dataset.id); copyText(whatsappMessage(t, sessionOf(t.sid), gameByKey(t.gameKey)), 'Annonce copiée : colle-la dans WhatsApp.'); },
     'fiche-link': el => copyGameLink(el.dataset.key),
-    'master': el => run(() => club.toggleExplainer(el.dataset.key, S.user), 'Liste des expliqueurs mise à jour.'),
+    'master': el => run(() => club.toggleExplainer(el.dataset.key, S.user), 'Liste des référents mise à jour.'),
     'report': el => run(() => club.addReport({ gameKey: el.dataset.key, gameTitle: gameByKey(el.dataset.key).title, who: S.user, txt: 'Pièce manquante ou abîmée (à vérifier).' }), 'Signalement envoyé au bureau.'),
     ics: el => {
       const s = sessionOf(+el.dataset.id), url = URL.createObjectURL(new Blob([icsFor(s)], { type: 'text/calendar' }));

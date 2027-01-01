@@ -1,4 +1,4 @@
-// Fiche d'un jeu (fenêtre) : description, note, règles, expliqueurs, joueurs intéressés, outils.
+// Fiche d'un jeu (fenêtre) : description, note, règles, référents, joueurs intéressés, outils.
 import { S, gameByKey } from '../core/state.js';
 import { esc } from '../core/dom.js';
 import { openModal, toast } from '../core/ui.js';
@@ -22,12 +22,12 @@ function html(key) {
     <p class="muted">${esc(g.desc || 'Pas encore de description.')}</p>
     <div class="ss-line wrap"><span class="muted b">Ma note</span>${stars(g)}</div>
     <div class="ss-line wrap"><button class="btn primary" data-act="table-new" data-key="${esc(g.key)}">${icon('plus')} Proposer une table</button>
-    <button class="btn" data-act="master" data-key="${esc(g.key)}">${icon('hand')} ${iAmExp ? 'Je ne maîtrise plus ce jeu' : 'Je maîtrise ce jeu'}</button></div></div>
+    <button class="btn" data-act="master" data-key="${esc(g.key)}">${icon('hand')} ${iAmExp ? 'Je ne suis plus référent de ce jeu' : 'Je suis référent de ce jeu'}</button></div></div>
     <div class="ss-fiche-more"><div class="ss-stack"><span class="ss-label">Règles &amp; aide de jeu</span><div class="ss-resgrid">
       ${resource('circle-play', "Vidéo d'explication", g.video, isUrl(g.video) ? 'Ouvrir la vidéo' : esc(g.video), !!g.video)}
       ${resource('file-pdf', 'Livret de règles', g.pdf, 'PDF officiel')}
       <div class="ss-res">${icon('list-check')}<b>Mémo de mise en place</b>${g.memo.length ? `<ul>${g.memo.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : '<span class="muted">À écrire par un animateur</span>'}</div></div></div>
-    <div class="ss-grid2 even"><div class="ss-stack"><span class="ss-label">Expliqueurs au club</span>${exp.length ? `<div class="chips">${exp.map((n, i) => person(n, i, tonight.has(n) ? ' ' + pill('Ce soir', 'ok') : '')).join('')}</div>` : '<span class="muted">Personne pour l\'instant.</span>'}</div>
+    <div class="ss-grid2 even"><div class="ss-stack"><span class="ss-label">Référents au club</span>${exp.length ? `<div class="chips">${exp.map((n, i) => person(n, i, tonight.has(n) ? ' ' + pill('Ce soir', 'ok') : '')).join('')}</div>` : '<span class="muted">Personne pour l\'instant.</span>'}</div>
     <div class="ss-stack"><span class="ss-label">Joueurs intéressés · ${interested.length} membre${interested.length > 1 ? 's' : ''}</span>${interested.length ? `<div class="chips">${interested.map((n, i) => person(n, i)).join('')}</div><span class="muted small">Ils ont ce jeu en souhait ou l'ont noté 4 ou 5 étoiles.</span>` : '<span class="muted">Personne pour l\'instant.</span>'}</div></div>
     <div class="ss-line wrap"><button class="btn soft sm" data-act="fiche-link" data-key="${esc(g.key)}">${icon('qrcode')} Lien direct</button><button class="btn soft sm" data-act="report" data-key="${esc(g.key)}">${icon('flag')} Signaler une pièce manquante</button></div></div></div>`;
 }

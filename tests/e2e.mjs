@@ -64,7 +64,7 @@ await pg.click('[data-tab=catalogue]'); await pg.waitForSelector('#filtersCard')
 const total = +(await pg.textContent('#navCount'));
 if (await pg.isVisible('#filterToggle')) await pg.click('#filterToggle'); await pg.selectOption('#fJoueurs', '2');
 const two = +(await pg.textContent('#navCount')); ok(two > 0 && two < total, `filtre « 2 joueurs » : ${two} jeux sur ${total}`);
-await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « expliqueur » : aucun pour l\'instant');
+await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « référent » : aucun pour l\'instant');
 await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === total, 'réinitialiser remet tout le catalogue');
 await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
