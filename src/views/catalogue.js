@@ -11,7 +11,7 @@ const NO_FILTERS = { q: '', amb: '', duree: '', niveau: '', mode: '', format: ''
 const SKELETON = `
 <div class="card" id="filtersCard">
   <div class="searchrow">
-    <div class="searchbox"><i class="fa-solid fa-search"></i><input id="search" type="search" placeholder="Rechercher un jeu (ex : Catane, Codenames…)" aria-label="Recherche"></div>
+    <div class="searchbox"><i class="fa-solid fa-search"></i><input id="search" type="search" placeholder="Rechercher un jeu…" aria-label="Recherche"></div>
     <button id="filterToggle" class="btn" data-act="filters-toggle" aria-expanded="false" aria-controls="filterSelects"><i class="fa-solid fa-sliders"></i> Filtres <span id="filterBadge" class="fbadge" hidden></span></button>
     <button id="resetFilters" class="btn blue" data-act="filters-reset"><i class="fa-solid fa-rotate-right"></i> Réinitialiser</button>
   </div>
