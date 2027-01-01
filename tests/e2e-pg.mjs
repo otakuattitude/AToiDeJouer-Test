@@ -70,7 +70,7 @@ await pg.click('[data-tab=catalogue]'); await pg.waitForSelector('#filtersCard')
 const total = +(await pg.textContent('#navCount'));
 if (await pg.isVisible('#filterToggle')) await pg.click('#filterToggle'); await pg.selectOption('#fJoueurs', '2');
 const two = +(await pg.textContent('#navCount')); ok(two > 0 && two < total, `filtre « 2 joueurs » : ${two} jeux sur ${total}`);
-await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « référent » : aucun pour l\'instant');
+await pg.selectOption('#fExpl', 'oui'); ok(+(await pg.textContent('#navCount')) === 0, 'filtre « expliqueur » : aucun pour l\'instant');
 await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === total, 'réinitialiser remet tout le catalogue');
 await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
@@ -89,12 +89,11 @@ await pg.fill('#newFamily', 'Vieux'); await pg.fill('#newEmail', 'ancien@mail.fr
 ok(count("select count(*) from membres_secrets where nom = 'Ancien' and mdp_hash is not null") === 1, 'ancien profil finalisé avec un mot de passe');
 pg.on('dialog', d => d.accept());
 await admin(); await pg.click('[data-tab=admin]'); await pg.click('[data-act=sub][data-sub=jeux]'); await pg.waitForSelector('[data-act=game-new]');
-await pg.click('[data-act=game-new]'); await pg.fill('#gf-titre', 'Jeu de Test'); await pg.fill('#gf-joueurs', '2–6'); await pg.fill('#gf-duree', '30 min'); await pg.check('#gc-ambiance input >> nth=0'); await pg.fill('#gn-format', 'Jeu de dés'); await pg.click('[data-act=game-cat-add][data-cat=format]'); await pg.fill('#gn-format', 'Jeu de rôle'); await pg.click('[data-act=game-cat-add][data-cat=format]');
+await pg.click('[data-act=game-new]'); await pg.fill('#gf-titre', 'Jeu de Test'); await pg.fill('#gf-joueurs', '2–6'); await pg.fill('#gf-duree', '30 min'); await pg.fill('#gf-ambiance', 'Fun');
 await pg.fill('#gf-description', 'Une description écrite à la main.'); await pg.fill('#gf-memo', 'Étape 1 ; Étape 2');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 await pg.setInputFiles('#gf-file', { name: 'a.png', mimeType: 'image/png', buffer: png }); await pg.waitForSelector('#gf-prev img');
 await pg.click('[data-act=game-save]'); await pg.waitForSelector('.ss-item >> text=Jeu de Test'); ok(true, 'admin : jeu ajouté depuis le formulaire');
-ok(count("select count(*) from jeux where cle = 'jeu de test' and format = 'Jeu de dés / Jeu de rôle' and ambiance <> ''") === 1, 'plusieurs formats enregistrés, un par catégorie');
 ok(count("select count(*) from jeux where cle = 'jeu de test' and description like 'Une description%'") === 1 && count("select count(*) from jeux_images where cle = 'jeu de test'") === 1, 'le jeu, sa description et sa photo sont en base');
 await pg.click('[data-act=game-edit][data-key="jeu de test"]'); await pg.fill('#gf-description', 'Description modifiée.'); await pg.click('[data-act=game-save]'); await pg.waitForSelector('.ss-item >> text=Jeu de Test');
 ok(count("select count(*) from jeux where description = 'Description modifiée.'") === 1, 'modification enregistrée');
