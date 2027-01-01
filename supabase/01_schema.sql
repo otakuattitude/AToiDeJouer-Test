@@ -41,6 +41,11 @@ create table if not exists public.jeux (
   memo         text,                                     -- points clés séparés par « ; »
   cree_le      timestamptz not null default now()
 );
+create table if not exists public.jeux_images (           -- photos ajoutées à la main (réduites par le navigateur) : séparées du catalogue pour le garder léger
+  cle  text primary key references public.jeux(cle) on delete cascade on update cascade,
+  data text not null check (data like 'data:image/%' and char_length(data) < 200000),
+  maj  timestamptz not null default now()
+);
 create table if not exists public.notes (
   membre  text not null references public.membres(nom) on delete cascade on update cascade,
   jeu_cle text not null references public.jeux(cle) on delete cascade on update cascade,

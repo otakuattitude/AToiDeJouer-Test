@@ -4,6 +4,7 @@ import { $, $$, esc, pref } from './core/dom.js';
 import { setRenderer, initActions, refreshModal, registerActions } from './core/ui.js';
 import { catalogue, club } from './api/index.js';
 import { initTooltip } from './components/tooltip.js';
+import { applyImages } from './controllers/catalogueData.js';
 import { initAuth, renderProfiles, askWho, adminPassword } from './controllers/auth.js';
 import { initGames } from './controllers/games.js';
 import { initClub, loadClub } from './controllers/club.js';
@@ -60,6 +61,7 @@ async function load() {
   if (!S.chosen && !S.loadError) askWho();
   render();
   route();
+  applyImages();
 }
 
 /** Liens directs : #jeu-<clé> ouvre la fiche (stickers NFC / QR), #session-<id> ouvre la soirée (annonce WhatsApp). */

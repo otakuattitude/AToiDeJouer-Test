@@ -100,14 +100,26 @@ create or replace function prive.controle_identite(p_prenom text, p_famille text
     else 'ok' end $$;
 
 create or replace function public.creer_membre(p_prenom text, p_nom text, p_email text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
-declare n text := prive.propre(p_prenom, 30); c text := prive.controle_identite(p_prenom, p_nom, p_email, p_mdp); e text := lower(btrim(coalesce(p_email, '')));
+declare base text := prive.propre(p_prenom, 24); fam text := prive.propre(p_nom, 40); c text := prive.controle_identite(p_prenom, p_nom, p_email, p_mdp);
+        e text := lower(btrim(coalesce(p_email, ''))); n text; k int;
 begin
   if c <> 'ok' then return jsonb_build_object('result', c); end if;
-  if prive.membre(n) is not null then return jsonb_build_object('result', 'exists'); end if;
   if exists (select 1 from public.membres where lower(email) = e) then return jsonb_build_object('result', 'email_used'); end if;
-  insert into public.membres (nom, admin, nom_famille, email) values (n, false, prive.propre(p_nom, 40), e);       -- toujours un membre simple, jamais admin
+  -- L'identifiant réel d'un membre est son e-mail. Le nom affiché est le prénom ; s'il existe déjà on ajoute l'initiale du nom, puis plus de lettres, puis un numéro.
+  n := base;
+  if prive.membre(n) is not null then
+    k := 1;
+    loop
+      n := base || ' ' || initcap(left(fam, k));
+      exit when prive.membre(n) is null or k >= char_length(fam);
+      k := k + 1;
+    end loop;
+    k := 2;
+    while prive.membre(n) is not null loop n := base || ' ' || initcap(left(fam, 1)) || k; k := k + 1; end loop;
+  end if;
+  insert into public.membres (nom, admin, nom_famille, email) values (n, false, fam, e);       -- toujours un membre simple, jamais admin
   insert into public.membres_secrets (nom, mdp_hash) values (n, extensions.crypt(p_mdp, extensions.gen_salt('bf', 10)));
-  return jsonb_build_object('result', 'success');
+  return jsonb_build_object('result', 'success', 'nom', n);
 end $$;
 
 -- Finaliser un profil déjà existant mais sans mot de passe (anciens profils) : possible une seule fois.
@@ -149,7 +161,7 @@ select jsonb_build_object(
   'jeux',      coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                   'JEU', titre, 'AMBIANCE', ambiance, 'AMBIANCE2', ambiance2, 'DUREE', duree, 'JOUEURS', joueurs, 'NIVEAU', niveau,
                   'MODE', mode, 'MODE2', mode2, 'FORMAT', format, 'FORMAT2', format2, 'IMAGE', image, 'DESCRIPTION', description,
-                  'VIDEO', video, 'PDF', pdf, 'MEMO', memo, 'PROPRIETAIRE', proprietaire, 'STATUT', statut)) order by titre) from public.jeux), '[]'),
+                  'VIDEO', video, 'PDF', pdf, 'MEMO', memo, 'PROPRIETAIRE', proprietaire, 'QUANTITE', quantite::text, 'STATUT', statut)) order by titre) from public.jeux), '[]'),
   'notes',     coalesce((select jsonb_agg(jsonb_build_object('username', n.membre, 'gameTitle', j.titre, 'score', n.score)) from public.notes n join public.jeux j on j.cle = n.jeu_cle), '[]'),
   'souhaits',  coalesce((select jsonb_agg(jsonb_build_object('username', s.membre, 'gameTitle', j.titre)) from public.souhaits s join public.jeux j on j.cle = s.jeu_cle), '[]'),
   'affiche',   (select jsonb_build_object('actif', actif, 'titre', titre, 'soustitre', soustitre, 'jeux', jeux) from public.affiche where id = 1)
@@ -348,6 +360,103 @@ begin
   return jsonb_build_object('result', 'success');
 end $$;
 
+/* ═════════ Catalogue : gestion des jeux (admins) ═════════ */
+
+create or replace function prive.url_ou_vide(t text) returns text language sql immutable as
+$$ select case when btrim(coalesce(t, '')) ~* '^https?://\S+$' then left(btrim(t), 500) else '' end $$;
+
+-- Crée un jeu (p_cle null) ou modifie le jeu p_cle. Champs de p_jeu : titre, quantite, proprietaire, ambiance, duree, joueurs, niveau, mode, format, description, image, video, pdf, memo.
+create or replace function public.jeu_enregistrer(p_nom text, p_mdp text, p_cle text, p_jeu jsonb) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare titre text := prive.propre(p_jeu->>'titre', 120); nk text; old text := nullif(p_cle, ''); q numeric;
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  if titre = '' then return jsonb_build_object('result', 'error'); end if;
+  nk := prive.norm_txt(titre);
+  q := case when coalesce(p_jeu->>'quantite', '') ~ '^\d+([.,]\d+)?$' then replace(p_jeu->>'quantite', ',', '.')::numeric else 1 end;
+  if old is null then
+    if exists (select 1 from public.jeux where cle = nk) then return jsonb_build_object('result', 'exists'); end if;
+    insert into public.jeux (cle, titre) values (nk, titre);
+    old := nk;
+  else
+    if not exists (select 1 from public.jeux where cle = old) then return jsonb_build_object('result', 'error'); end if;
+    if nk <> old then
+      if exists (select 1 from public.jeux where cle = nk) then return jsonb_build_object('result', 'exists'); end if;
+      update public.jeux set cle = nk where cle = old;                       -- notes, souhaits et photo suivent automatiquement
+      update public.expliqueurs set jeu_cle = nk where jeu_cle = old;
+      update public.signalements set jeu_cle = nk where jeu_cle = old;
+      update public.tables_jeu set jeu_cle = nk where jeu_cle = old;
+      old := nk;
+    end if;
+  end if;
+  update public.jeux set titre = titre_new.t, quantite = q, proprietaire = prive.propre(p_jeu->>'proprietaire', 60),
+    ambiance = prive.propre(p_jeu->>'ambiance', 120), duree = prive.propre(p_jeu->>'duree', 40), joueurs = prive.propre(p_jeu->>'joueurs', 20),
+    niveau = prive.propre(p_jeu->>'niveau', 40), mode = prive.propre(p_jeu->>'mode', 80), format = prive.propre(p_jeu->>'format', 80),
+    ambiance2 = null, mode2 = null, format2 = null,
+    description = prive.propre(p_jeu->>'description', 1500), image = prive.url_ou_vide(p_jeu->>'image'), video = prive.url_ou_vide(p_jeu->>'video'),
+    pdf = prive.url_ou_vide(p_jeu->>'pdf'), memo = prive.propre(p_jeu->>'memo', 800)
+  from (select titre as t) titre_new where cle = old;
+  return jsonb_build_object('result', 'success', 'cle', old);
+end $$;
+
+create or replace function public.jeu_supprimer(p_nom text, p_mdp text, p_cle text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  delete from public.jeux where cle = p_cle;                                 -- supprime aussi notes, souhaits et photo de ce jeu
+  return jsonb_build_object('result', 'success');
+end $$;
+
+-- Photo d'un jeu (image déjà réduite par le navigateur). p_data null = retirer la photo.
+create or replace function public.jeu_image(p_nom text, p_mdp text, p_cle text, p_data text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  if not exists (select 1 from public.jeux where cle = p_cle) then return jsonb_build_object('result', 'error'); end if;
+  if p_data is null then delete from public.jeux_images where cle = p_cle; return jsonb_build_object('result', 'success'); end if;
+  if p_data !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$' or char_length(p_data) >= 200000 then return jsonb_build_object('result', 'error'); end if;
+  insert into public.jeux_images (cle, data) values (p_cle, p_data) on conflict (cle) do update set data = excluded.data, maj = now();
+  return jsonb_build_object('result', 'success');
+end $$;
+
+create or replace function public.images_lire() returns jsonb language sql stable security definer set search_path = public as
+$$ select coalesce(jsonb_object_agg(cle, data), '{}') from public.jeux_images $$;
+
+-- Reprise depuis l'ancien Google Sheet (les données sont lues par le navigateur de l'admin). Ne supprime rien ; un jeu déjà présent est complété.
+create or replace function public.importer_sheet(p_nom text, p_mdp text, p_jeux jsonb, p_membres jsonb, p_notes jsonb, p_souhaits jsonb) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare j jsonb; n_j int := 0; n_m int := 0; n_n int := 0; n_s int := 0; t text; k text; cnt int;
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  for j in select * from jsonb_array_elements(case when jsonb_typeof(p_jeux) = 'array' then p_jeux else '[]'::jsonb end) loop
+    t := prive.propre(j->>'titre', 120); continue when t = '';
+    insert into public.jeux (cle, titre, quantite, proprietaire, ambiance, duree, joueurs, niveau, mode, format, description, image, video, pdf, memo)
+    values (prive.norm_txt(t), t, case when coalesce(j->>'quantite', '') ~ '^\d+([.,]\d+)?$' then replace(j->>'quantite', ',', '.')::numeric end,
+      nullif(prive.propre(j->>'proprietaire', 60), ''), nullif(prive.propre(j->>'ambiance', 120), ''), nullif(prive.propre(j->>'duree', 40), ''), nullif(prive.propre(j->>'joueurs', 20), ''),
+      nullif(prive.propre(j->>'niveau', 40), ''), nullif(prive.propre(j->>'mode', 80), ''), nullif(prive.propre(j->>'format', 80), ''), nullif(prive.propre(j->>'description', 1500), ''),
+      nullif(prive.url_ou_vide(j->>'image'), ''), nullif(prive.url_ou_vide(j->>'video'), ''), nullif(prive.url_ou_vide(j->>'pdf'), ''), nullif(prive.propre(j->>'memo', 800), ''))
+    on conflict (cle) do update set
+      quantite = coalesce(public.jeux.quantite, excluded.quantite), proprietaire = coalesce(public.jeux.proprietaire, excluded.proprietaire),
+      ambiance = coalesce(public.jeux.ambiance, excluded.ambiance), duree = coalesce(public.jeux.duree, excluded.duree), joueurs = coalesce(public.jeux.joueurs, excluded.joueurs),
+      niveau = coalesce(public.jeux.niveau, excluded.niveau), mode = coalesce(public.jeux.mode, excluded.mode), format = coalesce(public.jeux.format, excluded.format),
+      description = coalesce(public.jeux.description, excluded.description), image = coalesce(public.jeux.image, excluded.image), video = coalesce(public.jeux.video, excluded.video),
+      pdf = coalesce(public.jeux.pdf, excluded.pdf), memo = coalesce(public.jeux.memo, excluded.memo);
+    n_j := n_j + 1;
+  end loop;
+  for t in select value from jsonb_array_elements_text(case when jsonb_typeof(p_membres) = 'array' then p_membres else '[]'::jsonb end) loop   -- anciens profils : sans mot de passe, à finaliser à la première connexion
+    t := prive.propre(t, 30);
+    if t <> '' and prive.membre(t) is null then insert into public.membres (nom) values (t); n_m := n_m + 1; end if;
+  end loop;
+  for j in select * from jsonb_array_elements(case when jsonb_typeof(p_notes) = 'array' then p_notes else '[]'::jsonb end) loop
+    continue when coalesce(j->>'score', '') !~ '^[1-5]$';
+    insert into public.notes (membre, jeu_cle, score) select prive.membre(j->>'username'), prive.norm_txt(j->>'gameTitle'), (j->>'score')::smallint
+      where prive.membre(j->>'username') is not null and exists (select 1 from public.jeux where cle = prive.norm_txt(j->>'gameTitle')) on conflict do nothing;
+    get diagnostics cnt = row_count; n_n := n_n + cnt;
+  end loop;
+  for j in select * from jsonb_array_elements(case when jsonb_typeof(p_souhaits) = 'array' then p_souhaits else '[]'::jsonb end) loop
+    insert into public.souhaits (membre, jeu_cle) select prive.membre(j->>'username'), prive.norm_txt(j->>'gameTitle')
+      where prive.membre(j->>'username') is not null and exists (select 1 from public.jeux where cle = prive.norm_txt(j->>'gameTitle')) on conflict do nothing;
+    get diagnostics cnt = row_count; n_s := n_s + cnt;
+  end loop;
+  return jsonb_build_object('result', 'success', 'jeux', n_j, 'membres', n_m, 'notes', n_n, 'souhaits', n_s);
+end $$;
+
 -- Ancienne version, remplacée par connexion() / creer_membre() à 4 paramètres.
 drop function if exists public.connexion_admin(text, text);
 drop function if exists public.creer_membre(text);
@@ -360,7 +469,8 @@ do $$ declare f record; begin
 end $$;
 grant execute on function
   public.creer_membre(text, text, text, text), public.reclamer_membre(text, text, text, text), public.connexion(text, text), public.changer_mdp(text, text, text),
-  public.catalogue_lire(), public.noter(text, text, int), public.souhaiter(text, text, boolean),
+  public.catalogue_lire(), public.images_lire(), public.jeu_enregistrer(text, text, text, jsonb), public.jeu_supprimer(text, text, text),
+  public.jeu_image(text, text, text, text), public.importer_sheet(text, text, jsonb, jsonb, jsonb, jsonb), public.noter(text, text, int), public.souhaiter(text, text, boolean),
   public.publier_affiche(text, text, boolean, text, text, jsonb),
   public.club_lire(), public.club_inscription(text, bigint, text),
   public.club_creer_table(text, bigint, text, text, text, int, text, boolean, text),

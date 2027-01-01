@@ -7,7 +7,7 @@ import { parseGame, parseMembers } from '../domain/games.js';
 export async function loadCatalogue() {
   const c = await rpc('catalogue_lire');
   const members = parseMembers(c.users).map(m => ({ ...m, name: noAcc(m.name) })).sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
-  const games = (Array.isArray(c.jeux) ? c.jeux : []).map(parseGame).filter(Boolean);
+  const games = (Array.isArray(c.jeux) ? c.jeux : []).map(r => { const g = parseGame(r); return g && { ...g, raw: r }; }).filter(Boolean);   // raw = valeurs brutes, pour le formulaire d'édition
   if (!members.length) throw new Error('NOUSERS');
   if (!games.length) throw new Error('NOGAMES');
   const ratings = {}, wishes = {};
@@ -24,3 +24,11 @@ export const updatePassword = (username, oldPassword, newPassword) => rpc('chang
 export const rate = (username, game, score) => rpc('noter', { p_membre: username, p_jeu: game.key, p_score: score });
 export const wish = (username, game, on) => rpc('souhaiter', { p_membre: username, p_jeu: game.key, p_actif: !!on });
 export const setAffiche = (username, password, d) => rpc('publier_affiche', { p_nom: username, p_mdp: password, p_actif: d.actif === true, p_titre: d.titre || '', p_soustitre: d.soustitre || '', p_jeux: d.jeux || [] });
+
+// ── Gestion des jeux (admins) ──
+const adm = (u, p) => ({ p_nom: u, p_mdp: p });
+export const loadImages = () => rpc('images_lire');                                                   // photos ajoutées à la main : { clé: data-URL }
+export const saveGame = (u, p, key, jeu) => rpc('jeu_enregistrer', { ...adm(u, p), p_cle: key || null, p_jeu: jeu });
+export const deleteGame = (u, p, key) => rpc('jeu_supprimer', { ...adm(u, p), p_cle: key });
+export const setGameImage = (u, p, key, data) => rpc('jeu_image', { ...adm(u, p), p_cle: key, p_data: data });
+export const importSheet = (u, p, d) => rpc('importer_sheet', { ...adm(u, p), p_jeux: d.jeux, p_membres: d.membres, p_notes: d.notes, p_souhaits: d.souhaits });

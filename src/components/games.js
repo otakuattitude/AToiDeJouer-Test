@@ -6,7 +6,7 @@ import { avgOf, mineOf, isWished } from '../domain/games.js';
 export const opened = new Set();                       // jeux dont la fiche rapide (mobile) est dépliée
 const wished = g => isWished(g, S.user, S.wishes);
 const mine = g => mineOf(g, S.user, S.ratings);
-const hasImg = g => /^https?:\/\//i.test(g.img);
+const hasImg = g => /^(https?:\/\/|data:image\/)/i.test(g.img);
 
 export const thumb = g => hasImg(g) ? `<img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<i class="fa-solid fa-dice" aria-hidden="true"></i>';
 export const cover = g => `<div class="cover">${thumb(g)}<span class="ambbadge">${esc(g.amb.join(' • ') || 'Général')}</span></div>`;

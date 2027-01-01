@@ -67,16 +67,17 @@ export function initAuth() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return newError('Adresse e-mail invalide.');
     if (p1.length < 6) return newError('Le mot de passe doit faire 6 caractères minimum.');
     if (p1 !== $('#newPwd2').value) return newError('Les deux mots de passe ne correspondent pas.');
-    if (!claiming && S.members.some(m => m.name.toLowerCase() === name.toLowerCase())) return newError('Ce prénom existe déjà : ajoute par exemple l\'initiale de ton nom (ex. « Lea M »).');
-    const MSGS = { exists: 'Ce prénom existe déjà : ajoute par exemple l\'initiale de ton nom (ex. « Lea M »).', email_used: 'Cette adresse e-mail est déjà utilisée.', invalid_email: 'Adresse e-mail invalide.', tooshort: 'Le mot de passe doit faire 6 caractères minimum.', denied: 'Ce profil est déjà protégé : connecte-toi avec son mot de passe.' };
+    const MSGS = { email_used: 'Cette adresse e-mail est déjà utilisée.', invalid_email: 'Adresse e-mail invalide.', tooshort: 'Le mot de passe doit faire 6 caractères minimum.', denied: 'Ce profil est déjà protégé : connecte-toi avec son mot de passe.' };
+    let shown = name;                                                           // nom affiché : le serveur ajoute l'initiale du nom si le prénom est déjà pris
     try {
       const r = await (claiming ? catalogue.claimUser : catalogue.createUser)({ prenom: name, nom: family, email, password: p1 });
       if (r.result !== 'success') return newError(MSGS[r.result] || 'Création impossible, réessayez.');
+      if (r.nom) shown = noAcc(r.nom);
     } catch { return newError('Création impossible, réessayez.'); }
-    const known = S.members.find(m => m.name === name);
-    if (known) known.protege = true; else S.members.push({ name, admin: false, protege: true });
+    const known = S.members.find(m => m.name === shown);
+    if (known) known.protege = true; else S.members.push({ name: shown, admin: false, protege: true });
     S.members.sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
-    $('#newDialog').close(); enter(name, !!known?.admin); toast(claiming ? `Profil finalisé, bienvenue ${name} !` : `Bienvenue ${name} !`);
+    $('#newDialog').close(); enter(shown, !!known?.admin); toast(claiming ? `Profil finalisé, bienvenue ${shown} !` : shown !== name ? `Bienvenue ! Ton profil s'appelle « ${shown} » car « ${name} » existait déjà.` : `Bienvenue ${shown} !`);
   };
   registerActions({ 'login-prompt': askWho });
 }

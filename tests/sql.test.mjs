@@ -26,7 +26,12 @@ try {
     const ok = { p_prenom: 'Élodie', p_nom: 'Martin', p_email: 'Elodie@Mail.fr', p_mdp: 'abcdef' };
     assert.equal(r('creer_membre', { ...ok, p_mdp: 'abc' }).result, 'tooshort'); assert.equal(r('creer_membre', { ...ok, p_email: 'pas-un-mail' }).result, 'invalid_email');
     assert.equal(r('creer_membre', { ...ok, p_nom: '' }).result, 'error');
-    assert.equal(r('creer_membre', ok).result, 'success'); assert.equal(r('creer_membre', { ...ok, p_prenom: 'elodie', p_email: 'autre@mail.fr' }).result, 'exists');
+    assert.equal(r('creer_membre', ok).nom, 'Élodie');
+    assert.equal(r('creer_membre', { ...ok, p_prenom: 'elodie', p_nom: 'Bernard', p_email: 'autre@mail.fr' }).nom, 'elodie B');        // même prénom : initiale du nom ajoutée
+    assert.equal(r('creer_membre', { ...ok, p_nom: 'Bertrand', p_email: 'b3@mail.fr' }).nom, 'Élodie Be');                              // même prénom et même initiale : plus de lettres
+    assert.equal(r('creer_membre', { ...ok, p_nom: 'Martin', p_email: 'frere@mail.fr' }).nom, 'Élodie M');                              // même famille, même prénom (homonymes) : toujours distincts
+    assert.equal(r('creer_membre', { ...ok, p_nom: 'Martin', p_email: 'frere2@mail.fr' }).nom, 'Élodie Ma');
+    assert.equal(pg.admin("select count(distinct lower(email)) from membres where email is not null"), pg.admin("select count(*) from membres where email is not null"));
     assert.equal(r('creer_membre', { ...ok, p_prenom: 'Autre', p_email: 'ELODIE@mail.fr' }).result, 'email_used');
     assert.equal(r('creer_membre', { ...ok, p_prenom: '=cmd|x', p_email: 'c@mail.fr' }).result, 'success'); assert.equal(pg.admin("select admin from membres where nom = 'cmd|x'"), 'f');
     assert.equal(pg.admin("select email from membres where nom = 'Élodie'"), 'elodie@mail.fr');
@@ -118,6 +123,34 @@ try {
     assert.equal(r('club_lire', {}).sessions.length, 0);
     for (const t of ['tables_jeu', 'joueurs_table']) assert.equal(pg.admin(`select count(*) from ${t}`), '0', t);
     assert.equal(pg.admin(`select count(*) from inscriptions where session_id = ${s1}`), '0');
+  });
+  T('jeux : ajout, modification (renommage), photo, suppression — admins seulement', () => {
+    const g = { titre: 'Carcassonne', quantite: '2', proprietaire: 'Asso', ambiance: '🧠 Stratégie', duree: '🎲 30–60 min', joueurs: '2–5', niveau: '🌱 Débutant', mode: '⚔️ Compétitif', format: '🃏 Cartes',
+      description: 'Pose des tuiles.', image: 'https://exemple.fr/c.jpg', video: 'pas une url', pdf: '', memo: 'a;b' };
+    const adm = { p_nom: 'David', p_mdp: 'secret1' };
+    assert.equal(r('jeu_enregistrer', { p_nom: 'Tom', p_mdp: 'x', p_cle: null, p_jeu: g }).result, 'denied');
+    const c = r('jeu_enregistrer', { ...adm, p_cle: null, p_jeu: g }); assert.deepEqual([c.result, c.cle], ['success', 'carcassonne']);
+    assert.equal(r('jeu_enregistrer', { ...adm, p_cle: null, p_jeu: g }).result, 'exists');
+    const row = () => pg.rpc('catalogue_lire', {}).jeux.find(j => j.JEU.startsWith('Carc'));
+    assert.deepEqual([row().DESCRIPTION, row().IMAGE, row().VIDEO, row().QUANTITE, row().MEMO], ['Pose des tuiles.', 'https://exemple.fr/c.jpg', '', '2', 'a;b']);
+    r('noter', { p_membre: 'Léa', p_jeu: 'carcassonne', p_score: 4 }); r('club_expliqueur', { p_membre: 'Léa', p_jeu: 'carcassonne' });
+    assert.equal(r('jeu_enregistrer', { ...adm, p_cle: 'carcassonne', p_jeu: { ...g, titre: 'Carcassonne Big Box', description: 'Modifié' } }).cle, 'carcassonne big box');
+    assert.equal(row().DESCRIPTION, 'Modifié'); assert.ok(pg.rpc('catalogue_lire', {}).notes.some(n => n.gameTitle === 'Carcassonne Big Box'));          // la note a suivi le renommage
+    assert.ok(r('club_lire', {}).explainers['carcassonne big box']);
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    assert.equal(r('jeu_image', { p_nom: 'Tom', p_mdp: 'x', p_cle: 'carcassonne big box', p_data: png }).result, 'denied');
+    assert.equal(r('jeu_image', { ...adm, p_cle: 'carcassonne big box', p_data: 'javascript:alert(1)' }).result, 'error');
+    assert.equal(r('jeu_image', { ...adm, p_cle: 'carcassonne big box', p_data: png }).result, 'success'); assert.equal(r('images_lire', {})['carcassonne big box'], png);
+    assert.equal(r('jeu_supprimer', { p_nom: 'Tom', p_mdp: 'x', p_cle: 'carcassonne big box' }).result, 'denied');
+    assert.equal(r('jeu_supprimer', { ...adm, p_cle: 'carcassonne big box' }).result, 'success'); assert.equal(pg.admin("select count(*) from jeux_images"), '0');
+  });
+  T('import depuis l\'ancien Sheet : complète sans écraser, ignore les notes invalides', () => {
+    const adm = { p_nom: 'David', p_mdp: 'secret1' };
+    const res = r('importer_sheet', { ...adm, p_jeux: [{ titre: 'Catane', description: 'Colonise', image: 'https://x.fr/c.png', joueurs: '9' }, { titre: 'Nouveau', duree: '15 min' }, { titre: '' }],
+      p_membres: ['Zoé', 'Nouvelle'], p_notes: [{ username: 'Zoe', gameTitle: 'Catane', score: 5 }, { username: 'Zoe', gameTitle: 'Inconnu', score: 5 }, { username: 'Zoe', gameTitle: 'Nouveau', score: 9 }], p_souhaits: [{ username: 'Max', gameTitle: 'Nouveau' }] });
+    assert.deepEqual([res.result, res.jeux, res.membres, res.notes, res.souhaits], ['success', 2, 1, 1, 1]);
+    const c = pg.rpc('catalogue_lire', {}).jeux.find(j => j.JEU === 'Catane'); assert.deepEqual([c.DESCRIPTION, c.JOUEURS], ['Colonise', '3–4']);   // description ajoutée, joueurs existants conservés
+    assert.equal(r('importer_sheet', { p_nom: 'Tom', p_mdp: 'x', p_jeux: [], p_membres: [], p_notes: [], p_souhaits: [] }).result, 'denied');
   });
   T('mot de passe : changement, trop court, verrouillage après 5 échecs', () => {
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'faux', p_nouveau: 'nouveau1' }).result, 'denied');

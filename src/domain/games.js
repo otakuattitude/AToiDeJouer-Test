@@ -19,7 +19,8 @@ export function parseGame(raw) {
   };
 }
 export const parseMembers = users => (Array.isArray(users) ? users : [])
-  .map(x => ({ name: String(x.prenom ?? '').trim(), admin: x.admin === true, protege: x.protege === true || x.admin === true }))   // protege = a un mot de passe.filter(x => x.name);
+  .map(x => ({ name: String(x.prenom ?? '').trim(), admin: x.admin === true, protege: x.protege === true || x.admin === true }))   // protege = a un mot de passe
+  .filter(x => x.name);
 
 /** Une fiche est incomplète s'il manque le nombre de joueurs ou la durée (affichés « ? j. » et « — »). */
 export const missingFields = g => [g.players === '?' && 'joueurs', g.duree === '—' && 'durée', !g.desc && 'description'].filter(Boolean);
