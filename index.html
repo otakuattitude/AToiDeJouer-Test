@@ -33,26 +33,22 @@
   </nav>
   <div class="hright">
     <div class="profilebox"><span class="avatar" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
-      <div><span class="tiny">Profil actif</span><button type="button" id="profileBtn" class="profilebtn" aria-haspopup="dialog" aria-label="Changer de profil"></button></div>
-      <span id="adminBadge" class="badge" hidden>ADMIN</span></div>
+      <div><span class="tiny" id="profileTiny">Bienvenue</span><button type="button" id="profileBtn" class="profilebtn"></button></div>
+      <span id="adminBadge" class="badge" hidden>ADMIN</span>
+      <button type="button" id="logoutBtn" class="iconbtn" aria-label="Se déconnecter" title="Se déconnecter" hidden><i class="fa-solid fa-right-from-bracket"></i></button></div>
     <select id="themeSelect" aria-label="Thème"><option value="light">Clair</option><option value="dark">Sombre</option><option value="cvd">Daltonien</option></select>
   </div>
 </div></header>
 <div class="band" id="band"><section id="affiche" class="affiche" aria-label="Les jeux du jour" hidden></section></div>
 <main><div id="view"></div></main>
 
-<dialog id="pickDialog"><form method="dialog" id="pickForm">
-  <h2><i class="fa-solid fa-user-check"></i> Qui es-tu ?</h2><p class="muted">Choisis ton profil pour noter les jeux, ou consulte simplement le catalogue.</p>
-  <input id="pickSearch" type="search" placeholder="Rechercher mon prénom…" aria-label="Rechercher un profil" autocomplete="off">
-  <div id="pickList" class="picklist" role="list"></div>
-  <button type="button" class="btn guestbtn" id="pickGuest"><i class="fa-solid fa-eye"></i> Continuer sans profil (lecture seule)</button>
-  <div class="actions"><button type="button" class="btn" id="pickNew"><i class="fa-solid fa-user-plus"></i> Créer mon profil</button></div>
-</form></dialog>
-<dialog id="pwDialog"><form method="dialog" id="pwForm">
-  <h2><i class="fa-solid fa-lock"></i> Connexion</h2><p>Mot de passe de <strong id="pwUser"></strong> :</p>
-  <input id="pwInput" type="password" placeholder="Mot de passe…" required autocomplete="current-password">
-  <p id="pwError" class="error" role="alert" hidden>Mot de passe incorrect.</p>
-  <div class="actions"><button type="button" class="btn" id="pwCancel">Annuler</button><button class="btn primary">Valider</button></div>
+<dialog id="loginDialog"><form method="dialog" id="loginForm">
+  <h2><i class="fa-solid fa-right-to-bracket"></i> Se connecter</h2>
+  <input id="loginId" placeholder="Adresse e-mail" required maxlength="120" aria-label="Adresse e-mail" autocomplete="username">
+  <input id="loginPwd" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password">
+  <p id="loginError" class="error" role="alert" hidden></p>
+  <div class="actions"><button type="button" class="btn" id="loginNew"><i class="fa-solid fa-user-plus"></i> Créer un compte</button><button class="btn primary">Se connecter</button></div>
+  <button type="button" class="btn linkbtn" id="loginCancel">Annuler</button>
 </form></dialog>
 <dialog id="newDialog"><form method="dialog" id="newForm">
   <h2 id="newTitle"><i class="fa-solid fa-user-plus"></i> Créer mon profil</h2>

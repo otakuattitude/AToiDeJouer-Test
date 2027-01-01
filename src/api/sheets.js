@@ -28,7 +28,7 @@ export async function loadCatalogue() {
   return { members, games, ratings, wishes, affiche: af && typeof af === 'object' && !Array.isArray(af) ? af : null, notesDown: n === null };
 }
 
-export const login = async (prenom, password) => (await post({ action: 'login', prenom, password })).result === 'success' ? 'success' : 'denied';
+export const login = async (prenom, password) => ((await post({ action: 'login', prenom, password })).result === 'success' ? { result: 'success', nom: prenom, admin: true } : { result: 'denied' });   // ancien système : seuls les admins ont un mot de passe
 export const createUser = d => post({ action: 'createUser', prenom: d.prenom });      // l'ancien script ne gère que le prénom
 export const updatePassword = (username, oldPassword, newPassword) => post({ action: 'updatePassword', username, oldPassword, newPassword });
 export const rate = (username, game, score) => post({ action: 'rate', username, gameTitle: game.title, ambiance: game.amb[0] || '', score });

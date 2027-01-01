@@ -28,17 +28,12 @@ await pg.route('**/rest/v1/rpc/*', async r => {
   try { r.fulfill({ contentType: 'application/json', body: JSON.stringify(pgdb.rpc(new URL(q.url()).pathname.split('/').pop(), JSON.parse(q.postData() || '{}'))), headers: h }); }
   catch (e) { r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: String(e.message) }), headers: h }); }
 });
-const pick = async name => { await pg.click('#profileBtn'); await pg.click(`.pickitem[data-name="${name}"]`); };
-const who = async name => {
-  await pick(name);
-  await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', name === 'David' ? 'okok12' : name.toLowerCase() + '123'); await pg.click('#pwForm .primary');
-  await pg.waitForSelector('#pwDialog', { state: 'hidden' });
-};
+const signIn = async (id, pw = '') => { if (await pg.isVisible('#logoutBtn')) await pg.click('#logoutBtn'); await pg.click('#profileBtn'); await pg.fill('#loginId', id); await pg.fill('#loginPwd', pw); await pg.click('#loginForm .primary'); };
+const who = async name => { await signIn(name === 'David' ? 'David' : name.toLowerCase() + '@mail.fr', name === 'David' ? 'okok12' : name.toLowerCase() + '123'); await pg.waitForSelector('#loginDialog', { state: 'hidden' }); };
 const admin = async () => { await who('David'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
-const reload = async () => { await pg.reload(); await pg.waitForSelector('#pickDialog[open]'); };
+const reload = async () => { await pg.reload(); await pg.waitForSelector('#catalogue > *'); };
 
 await pg.goto(`http://localhost:${port}/`);
-await pg.waitForSelector('#pickDialog[open]'); await pg.click('#pickGuest');
 await pg.waitForSelector('#catalogue > *');
 ok((await pg.textContent('#navCount')) === String(games.length), `catalogue : ${games.length} jeux affichés`);
 ok(await pg.isHidden('[data-tab=admin]') && await pg.isHidden('[data-tab=profile]'), 'invité : pas d\'onglet Admin ni Profil');
@@ -60,7 +55,7 @@ await pg.click('.ss-hero [data-act=rsvp][data-v$=":in"]'); await pg.waitForSelec
 await pg.click('.ss-hero [data-act=session-open]'); await pg.click('[data-act=table-new]'); await pg.waitForSelector('#tf-g');
 await pg.selectOption('#tf-g', { index: 3 }); await pg.fill('#tf-n', '2'); await pg.click('[data-act=table-submit]');
 await pg.waitForSelector('.ss-table'); ok(true, 'Lea : table publiée');
-await reload(); await pg.click('#pickGuest'); await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.ss-hero');
+await reload(); ok(await pg.isHidden('#loginDialog'), 'le site s\'ouvre sans demander de se connecter'); await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.ss-hero');
 await pg.click('.ss-hero [data-act=session-open]'); await pg.waitForSelector('.ss-table');
 ok((await pg.textContent('#view')).includes('Lea'), 'après rechargement : la table et Lea sont toujours là (enregistré dans la base)');
 
@@ -80,14 +75,15 @@ await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === tot
 await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
 await pg.click('[data-act=modal-close]'); await pg.evaluate(() => { location.hash = '#session-' + document.querySelector('[data-act=session-open]')?.dataset.sid; });
-await pick('Lea'); await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', 'faux'); await pg.click('#pwForm .primary');
-await pg.waitForSelector('#pwError:not([hidden])'); ok(true, 'mauvais mot de passe refusé'); await pg.click('#pwCancel');
-await pg.click('#profileBtn'); await pg.click('#pickNew'); await pg.waitForSelector('#newDialog[open]');
+if (await pg.isVisible('#logoutBtn')) await pg.click('#logoutBtn');
+await pg.click('#profileBtn'); await pg.fill('#loginId', 'lea@mail.fr'); await pg.fill('#loginPwd', 'faux'); await pg.click('#loginForm .primary');
+await pg.waitForSelector('#loginError:not([hidden])'); ok(true, 'mauvais mot de passe refusé'); await pg.click('#loginNew'); await pg.waitForSelector('#newDialog[open]');
 await pg.fill('#newName', 'Zoe'); await pg.fill('#newFamily', 'Petit'); await pg.fill('#newEmail', 'zoe@mail.fr'); await pg.fill('#newPwd1', 'zoe123'); await pg.fill('#newPwd2', 'autre1'); await pg.click('#newForm .primary');
 ok((await pg.textContent('#newError')).includes('ne correspondent pas'), 'création : mots de passe différents refusés');
 await pg.fill('#newPwd2', 'zoe123'); await pg.click('#newForm .primary'); await pg.waitForSelector('#newDialog', { state: 'hidden' });
 ok(count("select count(*) from membres where nom = 'Zoe' and nom_famille = 'Petit' and email = 'zoe@mail.fr'") === 1, 'création : prénom, nom et e-mail enregistrés, connecté ensuite');
-await pick('Ancien'); await pg.waitForSelector('#newDialog[open]');
+if (await pg.isVisible('#logoutBtn')) await pg.click('#logoutBtn');
+await pg.click('#profileBtn'); await pg.fill('#loginId', 'Ancien'); await pg.click('#loginForm .primary'); await pg.waitForSelector('#newDialog[open]');
 ok((await pg.textContent('#newTitle')).includes('Finaliser'), 'ancien profil sans mot de passe : proposition de le finaliser');
 await pg.fill('#newFamily', 'Vieux'); await pg.fill('#newEmail', 'ancien@mail.fr'); await pg.fill('#newPwd1', 'vieux1'); await pg.fill('#newPwd2', 'vieux1'); await pg.click('#newForm .primary'); await pg.waitForSelector('#newDialog', { state: 'hidden' });
 ok(count("select count(*) from membres_secrets where nom = 'Ancien' and mdp_hash is not null") === 1, 'ancien profil finalisé avec un mot de passe');

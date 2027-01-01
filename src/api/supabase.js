@@ -16,7 +16,7 @@ export async function loadCatalogue() {
   return { members, games, ratings, wishes, affiche: c.affiche || null, notesDown: false };
 }
 
-export const login = async (prenom, password) => (await rpc('connexion', { p_nom: prenom, p_mdp: password })).result;           // success | denied | locked
+export const login = (identifiant, password) => rpc('connexion', { p_id: identifiant, p_mdp: password });           // { result: success | denied | locked | claim, nom, admin }
 const identite = d => ({ p_prenom: d.prenom, p_nom: d.nom, p_email: d.email, p_mdp: d.password });
 export const createUser = d => rpc('creer_membre', identite(d));
 export const claimUser = d => rpc('reclamer_membre', identite(d));             // finaliser un ancien profil sans mot de passe

@@ -136,9 +136,22 @@ begin
   return jsonb_build_object('result', 'success');
 end $$;
 
-create or replace function public.connexion(p_nom text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
-declare r text := prive.verif_membre(p_nom, p_mdp);
-begin return jsonb_build_object('result', case r when 'ok' then 'success' when 'locked' then 'locked' else 'denied' end); end $$;
+-- Connexion unique : « identifiant » = adresse e-mail (ou prénom affiché pour les profils sans e-mail). Renvoie le nom du profil et s'il est admin.
+drop function if exists public.connexion(text, text);
+create or replace function public.connexion(p_id text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare m text; r text; a boolean;
+begin
+  if position('@' in coalesce(p_id, '')) > 0 then select nom into m from public.membres where lower(email) = lower(btrim(p_id));
+  else m := prive.membre(p_id); end if;
+  if m is null then perform pg_sleep(0.4); return jsonb_build_object('result', 'denied'); end if;
+  if not exists (select 1 from public.membres_secrets where nom = m and mdp_hash is not null) then
+    return jsonb_build_object('result', 'claim', 'nom', m);                    -- ancien profil : à finaliser (nom, e-mail, mot de passe)
+  end if;
+  r := prive.verif_membre(m, p_mdp);
+  select admin into a from public.membres where nom = m;
+  return case r when 'ok' then jsonb_build_object('result', 'success', 'nom', m, 'admin', a)
+                when 'locked' then jsonb_build_object('result', 'locked') else jsonb_build_object('result', 'denied') end;
+end $$;
 
 create or replace function public.changer_mdp(p_nom text, p_ancien text, p_nouveau text) returns jsonb language plpgsql security definer set search_path = public, prive, extensions, pg_temp as $$
 declare r text := prive.verif_membre(p_nom, p_ancien);

@@ -5,7 +5,7 @@ import { setRenderer, initActions, refreshModal, registerActions } from './core/
 import { catalogue, club } from './api/index.js';
 import { initTooltip } from './components/tooltip.js';
 import { applyImages } from './controllers/catalogueData.js';
-import { initAuth, renderProfiles, askWho, adminPassword } from './controllers/auth.js';
+import { initAuth, renderProfiles, adminPassword } from './controllers/auth.js';
 import { initGames } from './controllers/games.js';
 import { initClub, loadClub } from './controllers/club.js';
 import { renderCatalogue, initCatalogue } from './views/catalogue.js';
@@ -58,7 +58,6 @@ async function load() {
   } catch (err) { S.loadError = errorCard(err); }
   if (!S.loadError) await loadClub();
   renderProfiles();
-  if (!S.chosen && !S.loadError) askWho();
   render();
   route();
   applyImages();

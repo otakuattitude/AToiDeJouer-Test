@@ -36,25 +36,30 @@ try {
     assert.equal(r('creer_membre', { ...ok, p_prenom: '=cmd|x', p_email: 'c@mail.fr' }).result, 'success'); assert.equal(pg.admin("select admin from membres where nom = 'cmd|x'"), 'f');
     assert.equal(pg.admin("select email from membres where nom = 'Élodie'"), 'elodie@mail.fr');
     assert.ok(pg.admin("select mdp_hash from membres_secrets where nom = 'Élodie'").startsWith('$2'));        // haché, jamais en clair
-    assert.equal(r('connexion', { p_nom: 'elodie', p_mdp: 'abcdef' }).result, 'success'); assert.equal(r('connexion', { p_nom: 'Élodie', p_mdp: 'faux' }).result, 'denied');
-    assert.equal(r('connexion_admin' in {} ? '' : 'connexion', { p_nom: 'Élodie', p_mdp: 'abcdef' }).result, 'success');
-    assert.equal(r('connexion', { p_nom: 'Élodie', p_mdp: 'abcdef' }).result, 'success');
+    assert.equal(r('connexion', { p_id: 'elodie', p_mdp: 'abcdef' }).result, 'success'); assert.equal(r('connexion', { p_id: 'Élodie', p_mdp: 'faux' }).result, 'denied');
+    assert.equal(r('connexion', { p_id: 'Élodie', p_mdp: 'abcdef' }).result, 'success');
     assert.equal(r('publier_affiche', { p_nom: 'Élodie', p_mdp: 'abcdef', p_actif: false, p_titre: '', p_soustitre: '', p_jeux: [] }).result, 'denied');   // mot de passe juste mais pas admin
+  });
+  T('connexion unique : e-mail ou prénom, profil à finaliser, inconnu', () => {
+    assert.deepEqual(r('connexion', { p_id: 'ELODIE@mail.fr', p_mdp: 'abcdef' }), { result: 'success', nom: 'Élodie', admin: false });
+    assert.equal(r('connexion', { p_id: 'elodie@mail.fr', p_mdp: 'faux' }).result, 'denied'); assert.equal(r('connexion', { p_id: 'nobody@mail.fr', p_mdp: 'abcdef' }).result, 'denied');
+    assert.deepEqual(r('connexion', { p_id: 'david', p_mdp: 'secret1' }), { result: 'success', nom: 'David', admin: true });
+    const c = r('connexion', { p_id: 'Max', p_mdp: '' }); assert.deepEqual([c.result, c.nom], ['claim', 'Max']);
   });
   T('anciens profils sans mot de passe : « protege » faux, finalisation possible une seule fois', () => {
     const u = () => Object.fromEntries(pg.rpc('catalogue_lire', {}).users.map(x => [x.prenom, x.protege]));
     assert.equal(u().Tom, false); assert.equal(u().David, true); assert.equal(u()['Élodie'], true); assert.ok(!JSON.stringify(pg.rpc('catalogue_lire', {})).includes('@'));
-    assert.equal(r('connexion', { p_nom: 'Tom', p_mdp: '' }).result, 'denied');
+    assert.equal(r('connexion', { p_id: 'Tom', p_mdp: '' }).result, 'claim');
     assert.equal(r('reclamer_membre', { p_prenom: 'Tom', p_nom: 'Durand', p_email: 'elodie@mail.fr', p_mdp: 'abcdef' }).result, 'email_used');
     assert.equal(r('reclamer_membre', { p_prenom: 'Tom', p_nom: 'Durand', p_email: 'tom@mail.fr', p_mdp: 'abcdef' }).result, 'success');
-    assert.equal(r('connexion', { p_nom: 'Tom', p_mdp: 'abcdef' }).result, 'success');
+    assert.equal(r('connexion', { p_id: 'Tom', p_mdp: 'abcdef' }).result, 'success');
     assert.equal(r('reclamer_membre', { p_prenom: 'Tom', p_nom: 'X', p_email: 'x@mail.fr', p_mdp: 'zzzzzz' }).result, 'denied');          // déjà protégé : impossible de voler le profil
     assert.equal(r('reclamer_membre', { p_prenom: 'Inconnu', p_nom: 'X', p_email: 'y@mail.fr', p_mdp: 'zzzzzz' }).result, 'error');
   });
   T('admin : connexion, mauvais mot de passe, non-admin', () => {
-    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'secret1' }).result, 'success');
-    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'faux' }).result, 'denied');
-    assert.equal(r('connexion', { p_nom: 'Tom', p_mdp: 'secret1' }).result, 'denied');
+    assert.equal(r('connexion', { p_id: 'David', p_mdp: 'secret1' }).result, 'success');
+    assert.equal(r('connexion', { p_id: 'David', p_mdp: 'faux' }).result, 'denied');
+    assert.equal(r('connexion', { p_id: 'Tom', p_mdp: 'secret1' }).result, 'denied');
   });
   T('notes et souhaits', () => {
     assert.equal(r('noter', { p_membre: 'lea', p_jeu: 'catane', p_score: 5 }).result, 'success'); assert.equal(r('noter', { p_membre: 'Léa', p_jeu: 'catane', p_score: 3 }).result, 'success');
@@ -166,16 +171,16 @@ try {
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'faux', p_nouveau: 'nouveau1' }).result, 'denied');
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'abc' }).result, 'tooshort');
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'nouveau1' }).result, 'success');
-    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'secret1' }).result, 'denied');          // 1er échec
-    for (let i = 0; i < 4; i++) r('connexion', { p_nom: 'David', p_mdp: 'faux' });                 // 5e échec : verrou
-    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'locked');          // même le bon mot de passe est refusé
+    assert.equal(r('connexion', { p_id: 'David', p_mdp: 'secret1' }).result, 'denied');          // 1er échec
+    for (let i = 0; i < 4; i++) r('connexion', { p_id: 'David', p_mdp: 'faux' });                 // 5e échec : verrou
+    assert.equal(r('connexion', { p_id: 'David', p_mdp: 'nouveau1' }).result, 'locked');          // même le bon mot de passe est refusé
     pg.admin("update membres_secrets set verrou_jusqua = now() - interval '1 minute'");
-    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
+    assert.equal(r('connexion', { p_id: 'David', p_mdp: 'nouveau1' }).result, 'success');
   });
   T('les scripts SQL peuvent être relancés sur une base déjà remplie sans rien perdre', () => {
     const avant = pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)');
     pg.file('supabase/01_schema.sql'); pg.file('supabase/02_fonctions.sql'); pg.admin('grant execute on function public.test_rpc(text, jsonb) to anon');
     assert.equal(pg.admin('select (select count(*) from membres) || \'/\' || (select count(*) from jeux)'), avant);
-    assert.equal(r('connexion', { p_nom: 'David', p_mdp: 'nouveau1' }).result, 'success');
+    assert.equal(r('connexion', { p_id: 'David', p_mdp: 'nouveau1' }).result, 'success');
   });
 } finally { pg.stop(); }

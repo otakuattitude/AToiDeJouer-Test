@@ -5,7 +5,7 @@ import { registerActions, requestRender } from '../core/ui.js';
 import { recommend } from '../domain/reco.js';
 import { gamesHtml, ficheBtn } from '../components/games.js';
 
-const loginCard = (t, m) => `<div class="card empty-card"><i class="fa-solid fa-user-lock ic-amber big"></i><h3>${t}</h3><p class="muted">${m}</p><button class="btn primary" data-act="login-prompt">Choisir mon profil</button></div>`;
+const loginCard = (t, m) => `<div class="card empty-card"><i class="fa-solid fa-user-lock ic-amber big"></i><h3>${t}</h3><p class="muted">${m}</p><button class="btn primary" data-act="login-prompt">Se connecter</button></div>`;
 const recCard = p => { const g = p.game; return `<article class="card rec" data-tip="${esc(g.key)}"><div><div class="gtitle"><div><h4>${esc(g.title)}</h4>
   <span class="pill-amber">${p.kind === 'popular' ? 'Apprécié dans l\'asso' : 'Coup de cœur potentiel'}</span></div>${ficheBtn(g)}</div>
   <p class="muted">${p.kind === 'popular' ? `Noté ${p.avg.toFixed(1)} ★ par ${p.n} membre${p.n > 1 ? 's' : ''}.` : (p.because ? `Parce que tu as aimé <b>${esc(p.because)}</b>` : 'Proche de tes goûts') + (g.amb.length ? ` — ${esc(g.amb.join(' / '))}` : '') + '.'}</p></div>

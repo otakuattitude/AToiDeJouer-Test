@@ -22,13 +22,12 @@ await pg.route('**/script.google.com/**', async r => {
   const res = q.method() === 'GET' ? gas.get(Object.fromEntries(new URL(q.url()).searchParams)) : gas.post(JSON.parse(q.postData()));
   r.fulfill({ contentType: 'application/json', body: JSON.stringify(res), headers: h });
 });
-const pick = async name => { await pg.click('#profileBtn'); await pg.click(`.pickitem[data-name="${name}"]`); };
-const who = async name => { await pick(name); };
-const admin = async () => { await who('David'); await pg.fill('#pwInput', 'ok'); await pg.click('#pwForm .primary'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
-const reload = async () => { await pg.reload(); await pg.waitForSelector('#pickDialog[open]'); };
+const signIn = async (id, pw = '') => { if (await pg.isVisible('#logoutBtn')) await pg.click('#logoutBtn'); await pg.click('#profileBtn'); await pg.fill('#loginId', id); await pg.fill('#loginPwd', pw); await pg.click('#loginForm .primary'); };
+const who = async name => { await signIn(name); await pg.waitForSelector('#loginDialog', { state: 'hidden' }); };
+const admin = async () => { await signIn('David', 'ok'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
+const reload = async () => { await pg.reload(); await pg.waitForSelector('#catalogue > *'); };
 
 await pg.goto(`http://localhost:${port}/?backend=sheets`);
-await pg.waitForSelector('#pickDialog[open]'); await pg.click('#pickGuest');
 await pg.waitForSelector('#catalogue > *');
 ok((await pg.textContent('#navCount')) === String(games.length), `catalogue : ${games.length} jeux affichés`);
 ok(await pg.isHidden('[data-tab=admin]') && await pg.isHidden('[data-tab=profile]'), 'invité : pas d\'onglet Admin ni Profil');
@@ -50,7 +49,7 @@ await pg.click('.ss-hero [data-act=rsvp][data-v$=":in"]'); await pg.waitForSelec
 await pg.click('.ss-hero [data-act=session-open]'); await pg.click('[data-act=table-new]'); await pg.waitForSelector('#tf-g');
 await pg.selectOption('#tf-g', { index: 3 }); await pg.fill('#tf-n', '2'); await pg.click('[data-act=table-submit]');
 await pg.waitForSelector('.ss-table'); ok(true, 'Lea : table publiée');
-await reload(); await pg.click('#pickGuest'); await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.ss-hero');
+await reload(); ok(await pg.isHidden('#loginDialog'), 'le site s\'ouvre sans demander de se connecter'); await pg.click('[data-tab=sessions]'); await pg.waitForSelector('.ss-hero');
 await pg.click('.ss-hero [data-act=session-open]'); await pg.waitForSelector('.ss-table');
 ok((await pg.textContent('#view')).includes('Lea'), 'après rechargement : la table et Lea sont toujours là (enregistré dans le Sheet)');
 

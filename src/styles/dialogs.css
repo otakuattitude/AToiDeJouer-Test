@@ -26,3 +26,5 @@ button{touch-action:manipulation}
 .picklist{display:flex;flex-direction:column;gap:.35rem;max-height:40vh;overflow-y:auto;padding:.1rem}
 .pickitem{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;text-align:left;font:inherit;font-weight:700;color:var(--text);background:var(--sec);border:1px solid var(--border);border-radius:.7rem;padding:.6rem .8rem;cursor:pointer}
 .pickitem:hover,.pickitem:focus-visible{border-color:var(--yellow);outline:0}.pickitem.on{border-color:var(--yellow);background:var(--card)}.pickitem .muted{font-size:.75rem;font-weight:600}
+
+.linkbtn{background:transparent;border:0;color:var(--muted);text-decoration:underline;padding:.2rem;align-self:center}
