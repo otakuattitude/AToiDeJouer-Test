@@ -15,7 +15,7 @@
   .sub-brand{display:none}h1{font-size:1.05rem}
   .logo{width:2.3rem;height:2.3rem;font-size:1.15rem;border-radius:.65rem}
   .hright{flex-wrap:nowrap;width:100%;justify-content:space-between}
-  .profilebox{flex:1;min-width:0;padding:.2rem .6rem .2rem .2rem}.profilebox select{max-width:7.5rem}
+  .profilebox{flex:1;min-width:0;padding:.2rem .6rem .2rem .2rem}.profilebtn{max-width:7.5rem}
   #themeSelect{flex:0 0 auto;max-width:6.5rem;padding:.5rem .4rem}
   .band{height:56px}
   main{margin-top:-26px;padding:0 .75rem 1rem}

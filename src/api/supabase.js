@@ -32,3 +32,7 @@ export const saveGame = (u, p, key, jeu) => rpc('jeu_enregistrer', { ...adm(u, p
 export const deleteGame = (u, p, key) => rpc('jeu_supprimer', { ...adm(u, p), p_cle: key });
 export const setGameImage = (u, p, key, data) => rpc('jeu_image', { ...adm(u, p), p_cle: key, p_data: data });
 export const importSheet = (u, p, d) => rpc('importer_sheet', { ...adm(u, p), p_jeux: d.jeux, p_membres: d.membres, p_notes: d.notes, p_souhaits: d.souhaits });
+
+// ── Gestion des membres (admins) ──
+export const listMembers = (u, p) => rpc('membres_lire', adm(u, p));
+export const deleteMember = (u, p, cible) => rpc('membre_supprimer', { ...adm(u, p), p_cible: cible });

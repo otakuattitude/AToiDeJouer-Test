@@ -33,7 +33,7 @@
   </nav>
   <div class="hright">
     <div class="profilebox"><span class="avatar" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
-      <div><span class="tiny">Profil actif</span><select id="profileSelect" aria-label="Profil actif"></select></div>
+      <div><span class="tiny">Profil actif</span><button type="button" id="profileBtn" class="profilebtn" aria-haspopup="dialog" aria-label="Changer de profil"></button></div>
       <span id="adminBadge" class="badge" hidden>ADMIN</span></div>
     <select id="themeSelect" aria-label="Thème"><option value="light">Clair</option><option value="dark">Sombre</option><option value="cvd">Daltonien</option></select>
   </div>
@@ -43,9 +43,10 @@
 
 <dialog id="pickDialog"><form method="dialog" id="pickForm">
   <h2><i class="fa-solid fa-user-check"></i> Qui es-tu ?</h2><p class="muted">Choisis ton profil pour noter les jeux, ou consulte simplement le catalogue.</p>
-  <select id="pickSelect" aria-label="Profil"></select>
+  <input id="pickSearch" type="search" placeholder="Rechercher mon prénom…" aria-label="Rechercher un profil" autocomplete="off">
+  <div id="pickList" class="picklist" role="list"></div>
   <button type="button" class="btn guestbtn" id="pickGuest"><i class="fa-solid fa-eye"></i> Continuer sans profil (lecture seule)</button>
-  <div class="actions"><button type="button" class="btn" id="pickNew"><i class="fa-solid fa-user-plus"></i> Créer mon profil</button><button class="btn primary">C'est parti !</button></div>
+  <div class="actions"><button type="button" class="btn" id="pickNew"><i class="fa-solid fa-user-plus"></i> Créer mon profil</button></div>
 </form></dialog>
 <dialog id="pwDialog"><form method="dialog" id="pwForm">
   <h2><i class="fa-solid fa-lock"></i> Connexion</h2><p>Mot de passe de <strong id="pwUser"></strong> :</p>

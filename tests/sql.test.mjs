@@ -152,6 +152,16 @@ try {
     const c = pg.rpc('catalogue_lire', {}).jeux.find(j => j.JEU === 'Catane'); assert.deepEqual([c.DESCRIPTION, c.JOUEURS], ['Colonise', '3–4']);   // description ajoutée, joueurs existants conservés
     assert.equal(r('importer_sheet', { p_nom: 'Tom', p_mdp: 'x', p_jeux: [], p_membres: [], p_notes: [], p_souhaits: [] }).result, 'denied');
   });
+  T('membres : liste complète et suppression réservées aux admins, pas d\'auto-suppression', () => {
+    const adm = { p_nom: 'David', p_mdp: 'secret1' };
+    assert.equal(r('membres_lire', { p_nom: 'Tom', p_mdp: 'abcdef' }).result, 'denied');
+    const l = r('membres_lire', adm); assert.equal(l.result, 'success'); assert.ok(l.membres.some(m => m.nom === 'Élodie' && m.email === 'elodie@mail.fr' && m.famille === 'Martin'));
+    assert.equal(r('membre_supprimer', { p_nom: 'Tom', p_mdp: 'abcdef', p_cible: 'Zoé' }).result, 'denied');
+    assert.equal(r('membre_supprimer', { ...adm, p_cible: 'David' }).result, 'self'); assert.equal(r('membre_supprimer', { ...adm, p_cible: 'Inconnu' }).result, 'error');
+    r('noter', { p_membre: 'Zoé', p_jeu: 'dixit', p_score: 4 });
+    assert.equal(r('membre_supprimer', { ...adm, p_cible: 'zoe' }).result, 'success');
+    assert.equal(pg.admin("select count(*) from membres where nom = 'Zoé'"), '0'); assert.equal(pg.admin("select count(*) from notes where membre = 'Zoé'"), '0');
+  });
   T('mot de passe : changement, trop court, verrouillage après 5 échecs', () => {
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'faux', p_nouveau: 'nouveau1' }).result, 'denied');
     assert.equal(r('changer_mdp', { p_nom: 'David', p_ancien: 'secret1', p_nouveau: 'abc' }).result, 'tooshort');

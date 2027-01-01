@@ -22,7 +22,8 @@ await pg.route('**/script.google.com/**', async r => {
   const res = q.method() === 'GET' ? gas.get(Object.fromEntries(new URL(q.url()).searchParams)) : gas.post(JSON.parse(q.postData()));
   r.fulfill({ contentType: 'application/json', body: JSON.stringify(res), headers: h });
 });
-const who = async name => { await pg.selectOption('#profileSelect', name); };
+const pick = async name => { await pg.click('#profileBtn'); await pg.click(`.pickitem[data-name="${name}"]`); };
+const who = async name => { await pick(name); };
 const admin = async () => { await who('David'); await pg.fill('#pwInput', 'ok'); await pg.click('#pwForm .primary'); await pg.waitForSelector('[data-tab=admin]:not([hidden])'); };
 const reload = async () => { await pg.reload(); await pg.waitForSelector('#pickDialog[open]'); };
 

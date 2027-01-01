@@ -7,14 +7,20 @@ import { catalogue } from '../api/index.js';
 let pending = '', sessionPw = '';                       // le mot de passe admin reste en mémoire le temps de la session, jamais stocké
 export const adminPassword = () => sessionPw;
 export const setAdminPassword = pw => { sessionPw = pw; };
-export const askWho = () => $('#pickDialog').showModal();
+export const askWho = () => openPicker();
 export function needLogin() { toast('Choisis ton profil pour noter ou participer.'); askWho(); }
 
 export function renderProfiles() {
-  const opts = S.members.map(m => `<option value="${esc(m.name)}">${esc(m.name)}${m.admin ? ' (admin)' : ''}</option>`).join('');
-  $('#profileSelect').innerHTML = '<option value="__guest__">Invité (lecture seule)</option>' + opts + '<option value="__new__">+ Créer mon profil…</option>';
-  $('#profileSelect').value = S.user || '__guest__'; $('#pickSelect').innerHTML = opts;
+  $('#profileBtn').textContent = S.user || 'Invité';
+  renderPickList();
 }
+function renderPickList() {
+  const q = noAcc($('#pickSearch').value).toLowerCase();
+  const list = S.members.filter(m => !q || noAcc(m.name).toLowerCase().includes(q));
+  $('#pickList').innerHTML = list.map(m => `<button type="button" class="pickitem${m.name === S.user ? ' on' : ''}" role="listitem" data-name="${esc(m.name)}"><span>${esc(m.name)}</span><span class="muted">${m.admin ? 'admin' : m.protege ? '' : 'à finaliser'}</span></button>`).join('')
+    || '<p class="muted">Aucun profil trouvé. Tu peux en créer un ci-dessous.</p>';
+}
+function openPicker() { $('#pickSearch').value = ''; renderPickList(); $('#pickDialog').showModal(); }
 export function enter(name, admin) {
   S.chosen = true; S.user = name; S.admin = admin; if (!admin) sessionPw = '';
   renderProfiles(); requestRender();
@@ -41,13 +47,11 @@ const newError = msg => { $('#newError').textContent = msg; $('#newError').hidde
 export function initAuth() {
   $('#pickDialog').addEventListener('cancel', e => { e.preventDefault(); $('#pickDialog').close(); if (!S.chosen) enter('', false); });   // Échap = continuer en invité
   $('#pickGuest').onclick = () => { $('#pickDialog').close(); enter('', false); };
-  $('#pickForm').onsubmit = e => { e.preventDefault(); $('#pickDialog').close(); selectProfile($('#pickSelect').value); };
+  $('#pickForm').onsubmit = e => { e.preventDefault(); const first = $('#pickList .pickitem'); if (first) { $('#pickDialog').close(); selectProfile(first.dataset.name); } };   // Entrée = premier résultat
+  $('#pickSearch').oninput = renderPickList;
+  $('#pickList').onclick = e => { const b = e.target.closest('.pickitem'); if (b) { $('#pickDialog').close(); selectProfile(b.dataset.name); } };
   $('#pickNew').onclick = () => { $('#pickDialog').close(); showNewDialog(); };
-  $('#profileSelect').onchange = e => {
-    if (e.target.value === '__guest__') enter('', false);
-    else if (e.target.value === '__new__') showNewDialog();
-    else selectProfile(e.target.value);
-  };
+  $('#profileBtn').onclick = openPicker;
   $('#pwCancel').onclick = () => { $('#pwDialog').close(); backFromDialog(); };
   $('#pwDialog').addEventListener('cancel', () => setTimeout(backFromDialog));
   $('#pwForm').onsubmit = async e => {

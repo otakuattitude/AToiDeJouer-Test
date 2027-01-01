@@ -457,6 +457,28 @@ begin
   return jsonb_build_object('result', 'success', 'jeux', n_j, 'membres', n_m, 'notes', n_n, 'souhaits', n_s);
 end $$;
 
+/* ═════════ Gestion des membres (admins) ═════════ */
+
+create or replace function public.membres_lire(p_nom text, p_mdp text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  return jsonb_build_object('result', 'success', 'membres', coalesce((
+    select jsonb_agg(jsonb_build_object('nom', m.nom, 'famille', m.nom_famille, 'email', m.email, 'admin', m.admin, 'protege', s.mdp_hash is not null,
+      'cree', to_char(m.cree_le at time zone 'Europe/Paris', 'DD/MM/YYYY')) order by lower(m.nom))
+    from public.membres m left join public.membres_secrets s on s.nom = m.nom), '[]'));
+end $$;
+
+-- Supprime un membre et ses données (notes, souhaits, inscriptions, places aux tables, et les tables qu'il a lancées). Un admin ne peut pas se supprimer lui-même.
+create or replace function public.membre_supprimer(p_nom text, p_mdp text, p_cible text) returns jsonb language plpgsql security definer set search_path = public, prive as $$
+declare c text := prive.membre(p_cible);
+begin
+  if prive.verif_admin(p_nom, p_mdp) <> 'ok' then return jsonb_build_object('result', 'denied'); end if;
+  if c is null then return jsonb_build_object('result', 'error'); end if;
+  if c = prive.membre(p_nom) then return jsonb_build_object('result', 'self'); end if;
+  delete from public.membres where nom = c;
+  return jsonb_build_object('result', 'success');
+end $$;
+
 -- Ancienne version, remplacée par connexion() / creer_membre() à 4 paramètres.
 drop function if exists public.connexion_admin(text, text);
 drop function if exists public.creer_membre(text);
@@ -470,7 +492,7 @@ end $$;
 grant execute on function
   public.creer_membre(text, text, text, text), public.reclamer_membre(text, text, text, text), public.connexion(text, text), public.changer_mdp(text, text, text),
   public.catalogue_lire(), public.images_lire(), public.jeu_enregistrer(text, text, text, jsonb), public.jeu_supprimer(text, text, text),
-  public.jeu_image(text, text, text, text), public.importer_sheet(text, text, jsonb, jsonb, jsonb, jsonb), public.noter(text, text, int), public.souhaiter(text, text, boolean),
+  public.jeu_image(text, text, text, text), public.membres_lire(text, text), public.membre_supprimer(text, text, text), public.importer_sheet(text, text, jsonb, jsonb, jsonb, jsonb), public.noter(text, text, int), public.souhaiter(text, text, boolean),
   public.publier_affiche(text, text, boolean, text, text, jsonb),
   public.club_lire(), public.club_inscription(text, bigint, text),
   public.club_creer_table(text, bigint, text, text, text, int, text, boolean, text),

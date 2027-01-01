@@ -28,8 +28,9 @@ await pg.route('**/rest/v1/rpc/*', async r => {
   try { r.fulfill({ contentType: 'application/json', body: JSON.stringify(pgdb.rpc(new URL(q.url()).pathname.split('/').pop(), JSON.parse(q.postData() || '{}'))), headers: h }); }
   catch (e) { r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: String(e.message) }), headers: h }); }
 });
+const pick = async name => { await pg.click('#profileBtn'); await pg.click(`.pickitem[data-name="${name}"]`); };
 const who = async name => {
-  await pg.selectOption('#profileSelect', name);
+  await pick(name);
   await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', name === 'David' ? 'okok12' : name.toLowerCase() + '123'); await pg.click('#pwForm .primary');
   await pg.waitForSelector('#pwDialog', { state: 'hidden' });
 };
@@ -79,14 +80,14 @@ await pg.click('#resetFilters'); ok(+(await pg.textContent('#navCount')) === tot
 await pg.evaluate(k => { location.hash = '#jeu-' + encodeURIComponent(k); }, games[0].JEU.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
 await pg.waitForSelector('.ss-fiche'); ok(true, 'lien direct #jeu-… : la fiche s\'ouvre');
 await pg.click('[data-act=modal-close]'); await pg.evaluate(() => { location.hash = '#session-' + document.querySelector('[data-act=session-open]')?.dataset.sid; });
-await pg.selectOption('#profileSelect', 'Lea'); await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', 'faux'); await pg.click('#pwForm .primary');
+await pick('Lea'); await pg.waitForSelector('#pwDialog[open]'); await pg.fill('#pwInput', 'faux'); await pg.click('#pwForm .primary');
 await pg.waitForSelector('#pwError:not([hidden])'); ok(true, 'mauvais mot de passe refusé'); await pg.click('#pwCancel');
-await pg.selectOption('#profileSelect', '__new__'); await pg.waitForSelector('#newDialog[open]');
+await pg.click('#profileBtn'); await pg.click('#pickNew'); await pg.waitForSelector('#newDialog[open]');
 await pg.fill('#newName', 'Zoe'); await pg.fill('#newFamily', 'Petit'); await pg.fill('#newEmail', 'zoe@mail.fr'); await pg.fill('#newPwd1', 'zoe123'); await pg.fill('#newPwd2', 'autre1'); await pg.click('#newForm .primary');
 ok((await pg.textContent('#newError')).includes('ne correspondent pas'), 'création : mots de passe différents refusés');
 await pg.fill('#newPwd2', 'zoe123'); await pg.click('#newForm .primary'); await pg.waitForSelector('#newDialog', { state: 'hidden' });
 ok(count("select count(*) from membres where nom = 'Zoe' and nom_famille = 'Petit' and email = 'zoe@mail.fr'") === 1, 'création : prénom, nom et e-mail enregistrés, connecté ensuite');
-await pg.selectOption('#profileSelect', 'Ancien'); await pg.waitForSelector('#newDialog[open]');
+await pick('Ancien'); await pg.waitForSelector('#newDialog[open]');
 ok((await pg.textContent('#newTitle')).includes('Finaliser'), 'ancien profil sans mot de passe : proposition de le finaliser');
 await pg.fill('#newFamily', 'Vieux'); await pg.fill('#newEmail', 'ancien@mail.fr'); await pg.fill('#newPwd1', 'vieux1'); await pg.fill('#newPwd2', 'vieux1'); await pg.click('#newForm .primary'); await pg.waitForSelector('#newDialog', { state: 'hidden' });
 ok(count("select count(*) from membres_secrets where nom = 'Ancien' and mdp_hash is not null") === 1, 'ancien profil finalisé avec un mot de passe');
@@ -105,5 +106,11 @@ await pg.evaluate(() => { location.hash = '#jeu-jeu%20de%20test'; }); await pg.w
 ok((await pg.textContent('.ss-fiche')).includes('Description modifiée.'), 'la fiche du jeu affiche sa description');
 await pg.click('[data-act=modal-close]');
 ok(await pg.evaluate(() => [...document.querySelectorAll('img')].some(i => i.src.startsWith('data:image/'))), 'la photo ajoutée s\'affiche dans le catalogue');
+await admin(); await pg.click('[data-tab=admin]'); await pg.click('[data-act=sub][data-sub=membres]'); await pg.waitForSelector('[data-act=member-del]');
+const before = count('select count(*) from membres');
+ok((await pg.textContent('#adminBody')).includes('tom@mail.fr') && (await pg.textContent('#adminBody')).includes('Durand'), 'admin : liste des membres avec nom et e-mail');
+ok(await pg.locator('[data-act=member-del][data-name=David]').count() === 0, 'admin : pas de bouton pour se supprimer soi-même');
+await pg.click('[data-act=member-del][data-name=Tom]'); await pg.waitForFunction(() => !document.querySelector('[data-act=member-del][data-name=Tom]'));
+ok(count('select count(*) from membres') === before - 1 && count("select count(*) from membres where nom = 'Tom'") === 0, 'admin : membre supprimé');
 ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await b.close(); srv.close(); pgdb.stop(); process.exit(fail ? 1 : 0);

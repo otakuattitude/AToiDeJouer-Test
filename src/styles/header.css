@@ -25,3 +25,5 @@ input::placeholder{color:var(--muted);opacity:.85;font-weight:600}option{backgro
 .band{height:120px;background:var(--header)}
 main{max-width:1280px;margin:-76px auto 0;padding:0 1rem 1.5rem;position:relative}
 
+
+.profilebtn{font:inherit;font-weight:800;font-size:.95rem;color:var(--text);background:transparent;border:0;padding:0;cursor:pointer;text-align:left;max-width:9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profilebtn::after{content:' ▾';color:var(--muted);font-size:.7rem}
